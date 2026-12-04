@@ -64,17 +64,26 @@ Some details:
   separate second problem (e.g. money debited and seeds not delivered).
 - `issue_summary` is always in English so anyone on the support side can read it.
 
-### What counts as a complaint
+### How messages are classified
 
 | Message | Example | Result |
 |---|---|---|
+| Product not working, damaged, defective or performing poorly | "बियाणे उगवलेच नाहीत" (the seeds did not germinate) | Product Issue |
+| Not delivered, delayed or wrong item delivered | "खताची ऑर्डर अजून मिळाली नाही" (fertilizer order not received yet) | Delivery Issue |
+| Installation pending or failed, technician problems | "Technician has not come to install the solar water pump yet." | Installation Issue |
+| Payment failure, refund pending, incorrect bill | "Seeds ka payment UPI se kiya, paisa kat gaya par order confirm nahi hua" | Payment Issue |
+| Poor service, unresolved issue, support delays | "हेल्पलाईनवर फोन केला तर कोणी उचलत नाही" (nobody answers the helpline) | Service Issue |
+| Device malfunction, connectivity or hardware problem | "बैटरी वाला स्प्रेयर चार्ज नहीं हो रहा" (battery sprayer is not charging) | Device Issue |
+| A complaint or request that fits none of the above | "I can't log in to my account." | Other |
+| Two separate problems in one message | "पैसे कट गए लेकिन बीज की डिलीवरी नहीं हुई" (money deducted but seeds not delivered) | Payment Issue + Delivery Issue |
+| Greeting or name followed by a problem | "Hello, my pump motor is not starting" | The problem's category (Device Issue) |
+| Unhappy, but no problem stated | "Very disappointed with Shoption." | Needs Manual Review |
 | Greeting, thanks, "ok", a test message | "hello", "धन्यवाद" | Not a Complaint |
 | Only a name or phone number | "Ramesh Patil" | Not a Complaint |
 | General question about the company | "What is your customer care email?" | Not a Complaint |
-| Request about the customer's own account | "How do I change the email on my account?" | Other |
-| Greeting or name followed by a problem | "Hello, my pump motor is not starting" | Device Issue |
-| Unhappy but no problem stated | "Very disappointed with Shoption." | Needs Manual Review |
-| A real problem | "बियाणे उगवलेच नाहीत" (seeds did not germinate) | Product Issue |
+
+The first seven rows are the categories required by the task. Needs Manual Review and
+Not a Complaint are statuses, not categories, so the category list itself is unchanged.
 
 ## Model
 
