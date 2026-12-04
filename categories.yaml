@@ -1,0 +1,76 @@
+# ------------------------------------------------------------------
+# Complaint categories (CONFIGURABLE)
+# To add a new category: copy one block, change name/description/examples.
+# No code changes needed - the classifier reads this file at startup.
+# ------------------------------------------------------------------
+
+categories:
+  - name: Product Issue
+    description: >
+      Problem with the product itself: not working properly, damaged,
+      broken, defective, poor quality, or poor performance.
+    examples:
+      - "Product is not working properly."
+      - "The box arrived and the product inside was broken."
+      - "प्रोडक्ट की quality बहुत खराब है।"
+      - "प्रॉडक्ट खराब निघाला."
+
+  - name: Delivery Issue
+    description: >
+      Problem with shipping: product not delivered, delayed delivery,
+      wrong item delivered, or wrong address.
+    examples:
+      - "My order has not arrived yet."
+      - "मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।"
+      - "Galat product deliver kar diya."
+      - "ऑर्डर अजून पोहोचला नाही."
+
+  - name: Installation Issue
+    description: >
+      Problem with setting up the product: installation pending,
+      installation failed, technician did not come, or technician behaviour.
+    examples:
+      - "Technician did not come for installation."
+      - "Installation अजून झालेलं नाही."
+      - "AC ka installation abhi tak pending hai."
+
+  - name: Payment Issue
+    description: >
+      Problem with money: payment failed, money deducted but order not
+      confirmed, refund pending, double charge, or incorrect bill.
+    examples:
+      - "Payment deducted but order not confirmed."
+      - "रिफंड अभी तक नहीं आया।"
+      - "Mala double charge kela."
+
+  - name: Service Issue
+    description: >
+      Problem with customer support: rude staff, no response, complaint
+      not resolved, long waiting time, or support delays.
+    examples:
+      - "Customer care is not responding to my calls."
+      - "कस्टमर केयर वाले बात ही नहीं करते।"
+      - "Complaint kelyavar pan kahi solution nahi."
+
+  - name: Device Issue
+    description: >
+      Problem with an electronic device's functioning: does not turn on,
+      hangs, battery, charging, Wi-Fi/Bluetooth/network connectivity,
+      screen, or other hardware faults.
+    examples:
+      - "My phone is not connecting to Wi-Fi."
+      - "माझं डिव्हाइस चालू होत नाहीये."
+      - "Laptop baar baar hang ho raha hai."
+
+  - name: Other
+    description: >
+      Complaint that does not fit any category above (e.g. general
+      feedback, account login, unrelated questions).
+    examples:
+      - "I want to change my account email."
+
+# Rules that help the AI tell similar categories apart
+disambiguation_rules:
+  - "Device Issue vs Product Issue: if the complaint is about an electronic device's power, connectivity, battery, screen or hardware, use Device Issue. If it is about the product being damaged, defective, broken on arrival or poor quality in general, use Product Issue."
+  - "Installation Issue vs Service Issue: if it is about the technician or setup visit, use Installation Issue. If it is about customer-care staff or support response, use Service Issue."
+  - "Payment Issue vs Delivery Issue: if money was deducted/refund is involved, include Payment Issue even if the order was also not delivered (multiple categories allowed)."

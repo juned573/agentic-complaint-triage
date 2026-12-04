@@ -1,0 +1,52 @@
+id,group,text,expected_category,expected_secondary,source
+1,English,"Product is not working properly.",Product Issue,,task_example
+2,English,"Payment deducted but order not confirmed.",Payment Issue,,task_example
+3,English,"The chair I received has a broken leg and the fabric is torn.",Product Issue,,new
+4,English,"Ordered on 2nd, it's been 10 days and still no delivery.",Delivery Issue,,new
+5,English,"I received a blue shirt instead of the black one I ordered.",Delivery Issue,,new
+6,English,"My refund for the returned order has not been credited for 3 weeks.",Payment Issue,,new
+7,English,"I called customer care five times and nobody solved my problem.",Service Issue,,new
+8,English,"My smartwatch won't pair with my phone over Bluetooth.",Device Issue,,new
+9,English,"The technician came for the AC installation but left it half done.",Installation Issue,,new
+10,English,"How do I change the email address on my account?",Other,,new
+11,Hindi,"मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।",Delivery Issue,,task_example
+12,Hindi,"मुझे जो बोतल मिली वह टूटी हुई थी।",Product Issue,,new
+13,Hindi,"पेमेंट फेल हो गया लेकिन मेरे खाते से पैसे कट गए।",Payment Issue,,new
+14,Hindi,"वॉशिंग मशीन का इंस्टॉलेशन अभी तक नहीं हुआ, टेक्नीशियन नहीं आया।",Installation Issue,,new
+15,Hindi,"कस्टमर केयर वाले फोन ही नहीं उठाते।",Service Issue,,new
+16,Hindi,"मेरा फोन बार बार बंद हो जाता है और चार्ज नहीं होता।",Device Issue,,new
+17,Hindi,"मुझे गलत साइज़ के जूते भेज दिए गए।",Delivery Issue,,new
+18,Hindi,"बिल में ज़्यादा पैसे जोड़ दिए गए हैं।",Payment Issue,,new
+19,Marathi,"माझं डिव्हाइस चालू होत नाहीये.",Device Issue,,task_example
+20,Marathi,"माझी ऑर्डर अजून आली नाही, आठवडा झाला.",Delivery Issue,,new
+21,Marathi,"मला मिळालेलं भांडं तुटलेलं होतं.",Product Issue,,new
+22,Marathi,"पैसे कापले गेले पण ऑर्डर कन्फर्म झाली नाही.",Payment Issue,,new
+23,Marathi,"टेक्निशियन इन्स्टॉलेशनसाठी आलाच नाही.",Installation Issue,,new
+24,Marathi,"ग्राहक सेवा केंद्रातून कोणीही उत्तर देत नाही.",Service Issue,,new
+25,Marathi,"माझ्या लॅपटॉपचं वाय-फाय कनेक्ट होत नाही.",Device Issue,,new
+26,Marathi,"रिफंड अजून मिळाला नाही.",Payment Issue,,new
+27,Mixed Hindi-English,"Order 5 din late hai, abhi tak deliver nahi hua",Delivery Issue,,new
+28,Mixed Hindi-English,"Mera TV on hi nahi ho raha, screen black hai",Device Issue,,new
+29,Mixed Hindi-English,"Customer support ne bola 24 hours mein call karenge, 1 week ho gaya",Service Issue,,new
+30,Mixed Hindi-English,"Refund kab aayega? 15 din se wait kar raha hoon",Payment Issue,,new
+31,Mixed Hindi-English,"मेरा order cancel हो गया पर paise वापस नहीं आए",Payment Issue,,new
+32,Mixed Hindi-English,"Product ka packing phata hua tha aur item andar se damaged tha",Product Issue,,new
+33,Mixed Marathi-English,"Installation अजून झालेलं नाही.",Installation Issue,,task_example
+34,Mixed Marathi-English,"Mobile cha charging port kaam karat nahi",Device Issue,,new
+35,Mixed Marathi-English,"Delivery boy ne chukicha parcel dila",Delivery Issue,,new
+36,Mixed Marathi-English,"माझं payment fail झालं पण amount debit झाली",Payment Issue,,new
+37,Mixed Marathi-English,"Technician आला पण AC install न करता गेला",Installation Issue,,new
+38,Typos/Informal,"prodct not wrking sinse yesterdy plz help",Product Issue,,new
+39,Typos/Informal,"pymnt dedcted twice for same ordr",Payment Issue,,new
+40,Typos/Informal,"delivry abhi tak nai hui yaar",Delivery Issue,,new
+41,Typos/Informal,"wifi keeps droppin on my new router smh",Device Issue,,new
+42,Other regional,"என் ஆர்டர் இன்னும் வரவில்லை.",Delivery Issue,,new
+43,Other regional,"મારો ફોન ચાલુ થતો નથી.",Device Issue,,new
+44,Other regional,"আমার টাকা কেটে নেওয়া হয়েছে কিন্তু অর্ডার কনফার্ম হয়নি।",Payment Issue,,new
+45,Other regional,"కస్టమర్ సర్వీస్ నుండి ఎలాంటి స్పందన లేదు.",Service Issue,,new
+46,Multi-category,"Money was debited but the product never got delivered.",Payment Issue,Delivery Issue,new
+47,Multi-category,"Phone damaged aaya aur customer care koi reply nahi kar raha",Product Issue,Service Issue,new
+48,Multi-category,"टेक्नीशियन ने इंस्टॉलेशन के ₹500 एक्स्ट्रा चार्ज किए",Installation Issue,Payment Issue,new
+49,Vague,"Not happy.",Needs Manual Review,,new
+50,Vague,"बहुत बुरा अनुभव रहा।",Needs Manual Review,,new
+51,Vague,"It's not right, fix it.",Needs Manual Review,,new
