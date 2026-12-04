@@ -3,9 +3,17 @@
 This project classifies customer complaints into categories like Delivery Issue or
 Payment Issue. Complaints can be written in English, Hindi, Marathi, other Indian
 languages, or a mix of them (for example Hinglish). For every complaint it returns the
-detected language, the category, a short summary of the problem, a confidence score and
-the sentiment. If it isn't confident enough, the complaint is marked for manual review
-instead of being forced into a category.
+detected language, the category, a short summary of the problem, a confidence score,
+the sentiment and a reply message for the customer.
+
+It is set up for Shoption, an agritech company that sells seeds, fertilizers,
+pesticides, irrigation equipment and farm devices to farmers, and also sells general
+products to other customers, so it handles both farm-related and general complaints.
+
+Messages that are not complaints (a greeting, just a name, "thank you", a question
+about office timings) get a reply asking the customer how we can help. Complaints that
+are too vague to classify are sent to a person for manual review instead of being
+forced into a category.
 
 Built with Python, FastAPI and the Google Gemini API.
 
@@ -16,26 +24,32 @@ matching. Complaints come in several languages and scripts, often mixed, with sp
 mistakes and informal wording. Keyword rules break on these quickly, and training a
 model would need a large labelled multilingual dataset, which I didn't have.
 
-The flow for one complaint:
+The flow for one message:
 
 ```
 POST /classify
   -> build the prompt from categories.yaml
-  -> Gemini returns JSON (category, language, summary, confidence, sentiment)
+  -> Gemini returns JSON (is it a complaint?, category, language, summary,
+     confidence, sentiment)
   -> validate the response in code
-  -> if confidence < 0.7 or the category is invalid, ask Gemini to review it again
-  -> if it is still below 0.7, set status to needs_manual_review
-  -> return the result
+  -> not a complaint (greeting, name, general question)?
+       status = not_a_complaint, reply asks how we can help
+  -> confidence < 0.7 or category invalid?
+       ask Gemini to review it again
+  -> still below 0.7?
+       status = needs_manual_review
+  -> otherwise status = auto_classified
+  -> return the result with a reply message
 ```
 
 Some details:
 
-- The prompt is generated from `categories.yaml`. Each category has a description and
-  a few example complaints in different languages, and there are rules for categories
-  that are easy to mix up (Device vs Product, Installation vs Service, Payment vs
-  Delivery).
+- The prompt is generated from `categories.yaml`: a short description of the company,
+  a description and example complaints for each category, and rules for categories
+  that are easy to mix up (Device vs Product, Product vs Delivery, Installation vs
+  Service, Payment vs Delivery).
 - Gemini is called with a JSON schema (Pydantic models in `app/schemas.py`), so the
-  response always has the same fields. Temperature is set to 0 so the same complaint
+  response always has the same fields. Temperature is set to 0 so the same message
   gets the same answer.
 - The response is checked in code before it is used. The category has to exist in the
   config, confidence is kept between 0 and 1, and invalid or duplicate secondary
@@ -43,12 +57,24 @@ Some details:
 - Whether a complaint is auto-classified or sent to manual review is decided in code
   using the threshold, not by the model. The model's best guess is still kept in the
   `reasoning` field so the person reviewing it has a starting point.
-- The second review only runs for unclear complaints. In my test run it ran for 3 out
-  of 51.
+- The second review only runs for unclear complaints, so most messages need a single
+  API call. Messages that are not complaints skip it completely.
 - A complaint can have more than one category. `primary_category` is the main one and
   `secondary_categories` lists the others, but only when the customer describes a
-  separate second problem (e.g. money debited and order not delivered).
+  separate second problem (e.g. money debited and seeds not delivered).
 - `issue_summary` is always in English so anyone on the support side can read it.
+
+### What counts as a complaint
+
+| Message | Example | Result |
+|---|---|---|
+| Greeting, thanks, "ok", a test message | "hello", "धन्यवाद" | Not a Complaint |
+| Only a name or phone number | "Ramesh Patil" | Not a Complaint |
+| General question about the company | "What is your customer care email?" | Not a Complaint |
+| Request about the customer's own account | "How do I change the email on my account?" | Other |
+| Greeting or name followed by a problem | "Hello, my pump motor is not starting" | Device Issue |
+| Unhappy but no problem stated | "Very disappointed with Shoption." | Needs Manual Review |
+| A real problem | "बियाणे उगवलेच नाहीत" (seeds did not germinate) | Product Issue |
 
 ## Model
 
@@ -73,21 +99,25 @@ Categories are defined in `categories.yaml`:
 - Device Issue
 - Other
 
-To add or change a category, edit the YAML file and restart the server. No code needs
-to change, since the prompt, the validation and the `/categories` endpoint all read
-from this file.
+The same file also holds the company description used in the prompt, the rules for
+similar categories, and the reply messages sent back for each outcome. To add or
+change a category, or to adapt the system to a different company, edit the YAML file
+and restart the server. No code needs to change.
+
+The categories are the ones from the task, described in both general and farm terms.
+For example Device Issue covers phones and TVs as well as pump motors, battery sprayers
+and soil sensors, and Product Issue covers seeds that did not germinate and fertilizer
+that did not work.
 
 ## API
 
-Start the server and open http://127.0.0.1:8000/docs to try the endpoints in the
-browser.
-
 | Method | Endpoint | Description |
 |---|---|---|
+| GET | / | Redirects to the interactive docs |
 | GET | /health | Status, model name and threshold |
 | GET | /categories | Configured categories |
-| POST | /classify | Classify one complaint |
-| POST | /classify/batch | Classify up to 20 complaints |
+| POST | /classify | Classify one message |
+| POST | /classify/batch | Classify up to 20 messages |
 
 Example request to `/classify`:
 
@@ -109,128 +139,234 @@ Example response:
   "sentiment": "Negative",
   "status": "auto_classified",
   "reviewed_by_agent": false,
-  "reasoning": "The device will not power on, which is a device functioning problem."
+  "reasoning": "The device will not power on, which is a device functioning problem.",
+  "message": "Thank you. Your complaint has been registered as a Device Issue. Our team will look into it."
 }
 ```
 
-When a complaint is unclear, the response has `"primary_category": "Needs Manual Review"`
-and `"status": "needs_manual_review"`.
+`status` is one of:
 
-In the batch endpoint, if one complaint fails the others are still returned, and the
+- `auto_classified` - the category was assigned automatically
+- `needs_manual_review` - unclear complaint, `primary_category` is "Needs Manual Review"
+- `not_a_complaint` - greeting or general question, `primary_category` is "Not a Complaint"
+
+`message` is the text the calling app can show to the customer. The wording for each
+status comes from `categories.yaml`.
+
+In the batch endpoint, if one message fails the others are still returned, and the
 failed ones are listed under `failures`.
 
-Errors: 400 if a batch has more than 20 complaints, 422 for empty or invalid input,
+Errors: 400 if a batch has more than 20 messages, 422 for empty or invalid input,
 503 if the Gemini call fails.
 
-## Setup
+## Running it on your own machine
 
-You need Python 3.10 or newer (I used 3.14) and a Gemini API key from Google AI Studio.
+You need Python 3.10 or newer (I used 3.14 on Windows) and your own Gemini API key.
+The key is not included in this repository.
+
+**1. Get the code**
+
+```
+git clone https://github.com/juned573/multilingual-complaint-classifier.git
+cd multilingual-complaint-classifier
+```
+
+Or use Code > Download ZIP on GitHub, unzip it and open a terminal in that folder.
+
+**2. Get a Gemini API key**
+
+Go to https://aistudio.google.com, sign in with a Google account, click "Get API key"
+and then "Create API key". The free tier is enough to run this project.
+
+**3. Create a virtual environment and install the libraries**
+
+Windows (PowerShell):
 
 ```
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env
 ```
 
-Add your API key to `.env`, then start the server:
+Mac / Linux:
 
 ```
-py -m uvicorn app.main:app --reload
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
+
+If PowerShell says running scripts is disabled, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and activate again.
+
+**4. Add your API key**
+
+Copy the example settings file (`copy .env.example .env` on Windows,
+`cp .env.example .env` on Mac/Linux), open `.env` and replace
+`your-gemini-api-key-here` with your key:
+
+```
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+CONFIDENCE_THRESHOLD=0.7
+```
+
+**5. Start the server**
+
+```
+py -m uvicorn app.main:app --reload          (Windows)
+python -m uvicorn app.main:app --reload      (Mac / Linux)
+```
+
+Open http://127.0.0.1:8000/docs, choose POST /classify, click "Try it out", paste a
+complaint such as `{"text": "मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।"}` and click
+"Execute". If port 8000 is already in use, add `--port 8002` and use that port instead.
 
 I'm using `py -m uvicorn` instead of just `uvicorn` because Windows Smart App Control
 blocked `uvicorn.exe` on my machine.
 
+**6. Run the tests (optional)**
+
+```
+py -X utf8 tests\evaluate.py tests\test_complaints_full.csv          (Windows)
+python -X utf8 tests/evaluate.py tests/test_complaints_full.csv      (Mac / Linux)
+```
+
+This takes around 12 to 14 minutes because of a pause between calls for the free tier
+rate limit. The results are written to `tests/accuracy_report_full.md` and
+`tests/results_full.csv`.
+
+**Common problems**
+
+- `404 ... model not found` or "no longer available": the model name in `.env` isn't
+  available to your key. Pick a current Flash model from the model list in AI Studio
+  and put its name in `GEMINI_MODEL`.
+- `429` or "exceeded your current quota": free tier limit reached. Wait a minute, or
+  switch to a `flash-lite` model, which has higher limits.
+- `503 UNAVAILABLE`: Gemini is overloaded for a moment. The code retries with
+  increasing waits; if it still fails, try again a bit later.
+- `GEMINI_API_KEY is missing`: the `.env` file is not in the project folder, or the
+  key line is empty.
+
 ## Testing and accuracy
 
-`tests/test_complaints.csv` has 51 complaints, each with the expected category. They
-cover:
+The main test set is `tests/test_complaints_full.csv` with 98 messages, each with the
+expected result:
 
-- English, Hindi and Marathi
-- mixed Hindi + English and Marathi + English
-- spelling mistakes and informal text
-- Tamil, Gujarati, Bengali and Telugu
-- complaints that belong to two categories
-- vague complaints that should go to manual review
-
-To run the evaluation:
-
-```
-py -X utf8 tests\evaluate.py
-```
-
-It saves every prediction to `tests/results.csv` and a summary to
-`tests/accuracy_report.md`. There's a 5 second pause between complaints to stay within
-the free tier rate limit, so a full run takes around 7 minutes.
+| Group | Messages |
+|---|---|
+| General complaints in English, Hindi, Marathi, Hindi + English, Marathi + English, typos, and Tamil, Gujarati, Bengali and Telugu (includes the 5 examples from the task) | 45 |
+| General multi-category and vague complaints | 6 |
+| Shoption farm complaints (seeds, fertilizer, pesticide, drip kits, solar pumps, sensors, sprayers, drones) in English, Hindi, Marathi and mixed | 24 |
+| Not a complaint: greetings, names, phone number, thanks, "ok", "test", general questions | 16 |
+| Greeting or name followed by a real problem | 4 |
+| More vague complaints | 3 |
 
 Results with `gemini-3.5-flash-lite` and a threshold of 0.7:
 
 | Metric | Result |
 |---|---|
-| Overall accuracy | 51/51 |
-| Accuracy without the 5 task examples | 46/46 |
-| Exact category match | 49/51 |
-| Wrong auto-classifications | 0 |
-| Vague complaints sent to manual review | 3/3 |
-| Second review used | 3/51 |
+| Overall accuracy | 93/98 (94.9%) |
+| Exact category match | 92/98 (93.9%) |
+| Accuracy without the 5 task examples | 88/93 (94.6%) |
+| Farm (Shoption) complaints | 24/24 |
+| Not a complaint detected correctly | 16/16 |
+| Vague complaints sent to manual review | 7/7 |
+| Wrong auto-classifications | 3 |
+| Second review used | 8/98 |
+| Processing errors | 0 |
 
-All groups (English, Hindi, Marathi, mixed, typos, other languages, multi-category and
-vague) got every case right. The per-group breakdown is in `tests/accuracy_report.md`.
+These numbers are from the last complete run (`tests/accuracy_report_full.md`, same as
+`tests/accuracy_report_full_v1.md`), which was made before the final round of fixes
+described below. I re-ran the full set after those fixes, but the run was cut short
+around message 30 by the Gemini free tier daily limit, so the fixes are not yet
+verified on the whole set.
 
-A few notes on these numbers:
+The per-group breakdown and the list of failed cases are in
+`tests/accuracy_report_full.md`, and every individual prediction is in
+`tests/results_full.csv`.
+
+### How I got here
+
+I improved the system in a few rounds, re-running the tests after each change:
+
+1. The first version scored 51/51 on the original 51 general complaints, but an exact
+   match check showed it was adding extra categories that weren't separate problems
+   (a phone that won't charge tagged as Device and Product). I tightened the rule for
+   secondary categories, which reduced these from 4 to 2.
+2. Typing "hello" went to manual review, which made no sense, so I added detection
+   for messages that aren't complaints, with a reply asking how we can help. The first
+   attempt also treated "how do I change my account email" as not a complaint and let
+   a vague complaint through as Other. Both came from conflicting definitions, which I
+   made consistent.
+3. I adapted the categories to Shoption's farm products and added 24 farm complaints.
+   These all passed, but the full 98-message run (`tests/accuracy_report_full_v1.md`)
+   showed that rewriting the definitions in farm terms had broken some general cases
+   (a TV that won't turn on became Other). I changed the definitions to cover both
+   general and farm products.
+
+The five failures in the last complete run were:
+
+- IDs 10 and 95, "how do I change the email on my account?", were treated as not a
+  complaint instead of Other. The rule now says that questions about the customer's
+  own order or account are requests, even when phrased as "how do I...".
+- ID 28, "Mera TV on hi nahi ho raha" (my TV won't turn on), became Other, and ID 38,
+  "prodct not wrking...", became Device Issue. Device Issue now lists consumer devices
+  as well as farm equipment, and Product Issue again uses the task's own wording
+  ("product not working, damaged, defective").
+- ID 48, a technician charging ₹500 extra for installation, got Installation Issue but
+  not Payment Issue as a second category. I left this one, since it is borderline.
+
+These fixes are in the code but, as mentioned above, have not been re-tested on the
+full set because of the daily limit. Running `tests/evaluate.py` with
+`tests/test_complaints_full.csv` will show the current numbers.
 
 The 5 example complaints from the task statement are also used as examples in
-`categories.yaml`, so the model has effectively seen them. That's why I also report
-accuracy without them.
-
-Overall accuracy only checks that the expected categories are present. My first run
-was also 51/51, but when I added an exact match check I found 4 complaints had an extra
-secondary category that wasn't really a separate problem (for example a phone that won't
-charge tagged as both Device and Product). I changed the prompt so a secondary category
-is only added for a separate second problem, which brought it down to 2. The remaining
-two (IDs 30 and 31) are borderline, and I left them instead of tuning the prompt further
-to fit this test set. The report from before this change is in
-`tests/accuracy_report_v1_baseline.md`.
-
-The test set is small and I wrote it myself, so the complaints are cleaner than real
-ones would be. I'd treat these results as a good sanity check, not as proof of how it
-would do in production.
+`categories.yaml`, so the model has effectively seen them. The report shows accuracy
+without them as well. The test set is fairly small and I wrote it myself, so the
+complaints are cleaner than real ones would be. I'd treat these results as a good
+sanity check, not as proof of how it would do in production.
 
 ## Project structure
 
 ```
 app/
-  main.py           FastAPI endpoints
-  classifier.py     prompt, Gemini call, validation and review step
-  schemas.py        Pydantic models for input and output
+  main.py                FastAPI endpoints
+  classifier.py          prompt, Gemini call, validation and review step
+  schemas.py             Pydantic models for input and output
 tests/
-  test_complaints.csv
-  evaluate.py
-  accuracy_report.md
-  accuracy_report_v1_baseline.md
-  results.csv
-categories.yaml
-.env.example
+  test_complaints_full.csv     main test set (98 messages)
+  test_complaints.csv          original general test set (54 messages)
+  test_complaints_agri.csv     farm complaints only (24 messages)
+  evaluate.py                  runs a test set and writes a report
+  accuracy_report_full.md      final results
+  accuracy_report*.md          results from earlier rounds
+  results*.csv                 individual predictions
+categories.yaml          company description, categories, rules, reply messages
+.env.example             settings template (copy to .env and add your key)
 requirements.txt
 ```
 
 ## Limitations
 
-- It needs internet access and a working Gemini key, and each complaint takes one or
+- It needs internet access and a working Gemini key, and each message takes one or
   two API calls, so speed depends on Gemini's response time.
 - The confidence score comes from the model itself, so the 0.7 threshold may need
   adjusting on real data.
-- Borderline complaints can still get an extra secondary category.
-- The free tier limits how many complaints can be processed per day.
+- Borderline complaints can get an extra secondary category, or miss one.
+- The free tier limits how many messages can be processed per day.
+- The reply messages are in English only.
 
 ## What I'd add next
 
+- Host the API so it can be tried from a link without installing anything, and add a
+  simple web page with a text box instead of the developer docs page.
 - Map each category to the team that handles it and send the result to a ticketing or
   CRM system.
 - Suggest a resolution for each complaint based on the company's own SOPs and knowledge
   base (retrieval based), so suggestions follow actual policy instead of being made up
   by the model.
+- Reply to the customer in their own language.
 - Use corrections from manual review as new test cases and examples.
 - Test on a larger set of real, anonymised complaints and report precision and recall
   per category.
