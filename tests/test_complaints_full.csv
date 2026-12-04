@@ -1,0 +1,99 @@
+id,group,text,expected_category,expected_secondary,source
+1,Generic - English,"Product is not working properly.",Product Issue,,task_example
+2,Generic - English,"Payment deducted but order not confirmed.",Payment Issue,,task_example
+3,Generic - English,"The chair I received has a broken leg and the fabric is torn.",Product Issue,,new
+4,Generic - English,"Ordered on 2nd, it's been 10 days and still no delivery.",Delivery Issue,,new
+5,Generic - English,"I received a blue shirt instead of the black one I ordered.",Delivery Issue,,new
+6,Generic - English,"My refund for the returned order has not been credited for 3 weeks.",Payment Issue,,new
+7,Generic - English,"I called customer care five times and nobody solved my problem.",Service Issue,,new
+8,Generic - English,"My smartwatch won't pair with my phone over Bluetooth.",Device Issue,,new
+9,Generic - English,"The technician came for the AC installation but left it half done.",Installation Issue,,new
+10,Generic - English,"How do I change the email address on my account?",Other,,new
+11,Generic - Hindi,"मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।",Delivery Issue,,task_example
+12,Generic - Hindi,"मुझे जो बोतल मिली वह टूटी हुई थी।",Product Issue,,new
+13,Generic - Hindi,"पेमेंट फेल हो गया लेकिन मेरे खाते से पैसे कट गए।",Payment Issue,,new
+14,Generic - Hindi,"वॉशिंग मशीन का इंस्टॉलेशन अभी तक नहीं हुआ, टेक्नीशियन नहीं आया।",Installation Issue,,new
+15,Generic - Hindi,"कस्टमर केयर वाले फोन ही नहीं उठाते।",Service Issue,,new
+16,Generic - Hindi,"मेरा फोन बार बार बंद हो जाता है और चार्ज नहीं होता।",Device Issue,,new
+17,Generic - Hindi,"मुझे गलत साइज़ के जूते भेज दिए गए।",Delivery Issue,,new
+18,Generic - Hindi,"बिल में ज़्यादा पैसे जोड़ दिए गए हैं।",Payment Issue,,new
+19,Generic - Marathi,"माझं डिव्हाइस चालू होत नाहीये.",Device Issue,,task_example
+20,Generic - Marathi,"माझी ऑर्डर अजून आली नाही, आठवडा झाला.",Delivery Issue,,new
+21,Generic - Marathi,"मला मिळालेलं भांडं तुटलेलं होतं.",Product Issue,,new
+22,Generic - Marathi,"पैसे कापले गेले पण ऑर्डर कन्फर्म झाली नाही.",Payment Issue,,new
+23,Generic - Marathi,"टेक्निशियन इन्स्टॉलेशनसाठी आलाच नाही.",Installation Issue,,new
+24,Generic - Marathi,"ग्राहक सेवा केंद्रातून कोणीही उत्तर देत नाही.",Service Issue,,new
+25,Generic - Marathi,"माझ्या लॅपटॉपचं वाय-फाय कनेक्ट होत नाही.",Device Issue,,new
+26,Generic - Marathi,"रिफंड अजून मिळाला नाही.",Payment Issue,,new
+27,Generic - Mixed Hindi-English,"Order 5 din late hai, abhi tak deliver nahi hua",Delivery Issue,,new
+28,Generic - Mixed Hindi-English,"Mera TV on hi nahi ho raha, screen black hai",Device Issue,,new
+29,Generic - Mixed Hindi-English,"Customer support ne bola 24 hours mein call karenge, 1 week ho gaya",Service Issue,,new
+30,Generic - Mixed Hindi-English,"Refund kab aayega? 15 din se wait kar raha hoon",Payment Issue,,new
+31,Generic - Mixed Hindi-English,"मेरा order cancel हो गया पर paise वापस नहीं आए",Payment Issue,,new
+32,Generic - Mixed Hindi-English,"Product ka packing phata hua tha aur item andar se damaged tha",Product Issue,,new
+33,Generic - Mixed Marathi-English,"Installation अजून झालेलं नाही.",Installation Issue,,task_example
+34,Generic - Mixed Marathi-English,"Mobile cha charging port kaam karat nahi",Device Issue,,new
+35,Generic - Mixed Marathi-English,"Delivery boy ne chukicha parcel dila",Delivery Issue,,new
+36,Generic - Mixed Marathi-English,"माझं payment fail झालं पण amount debit झाली",Payment Issue,,new
+37,Generic - Mixed Marathi-English,"Technician आला पण AC install न करता गेला",Installation Issue,,new
+38,Generic - Typos/Informal,"prodct not wrking sinse yesterdy plz help",Product Issue,,new
+39,Generic - Typos/Informal,"pymnt dedcted twice for same ordr",Payment Issue,,new
+40,Generic - Typos/Informal,"delivry abhi tak nai hui yaar",Delivery Issue,,new
+41,Generic - Typos/Informal,"wifi keeps droppin on my new router smh",Device Issue,,new
+42,Generic - Other regional,"என் ஆர்டர் இன்னும் வரவில்லை.",Delivery Issue,,new
+43,Generic - Other regional,"મારો ફોન ચાલુ થતો નથી.",Device Issue,,new
+44,Generic - Other regional,"আমার টাকা কেটে নেওয়া হয়েছে কিন্তু অর্ডার কনফার্ম হয়নি।",Payment Issue,,new
+45,Generic - Other regional,"కస్టమర్ సర్వీస్ నుండి ఎలాంటి స్పందన లేదు.",Service Issue,,new
+46,Generic - Multi-category,"Money was debited but the product never got delivered.",Payment Issue,Delivery Issue,new
+47,Generic - Multi-category,"Phone damaged aaya aur customer care koi reply nahi kar raha",Product Issue,Service Issue,new
+48,Generic - Multi-category,"टेक्नीशियन ने इंस्टॉलेशन के ₹500 एक्स्ट्रा चार्ज किए",Installation Issue,Payment Issue,new
+49,Generic - Vague,"Not happy.",Needs Manual Review,,new
+50,Generic - Vague,"बहुत बुरा अनुभव रहा।",Needs Manual Review,,new
+51,Generic - Vague,"It's not right, fix it.",Needs Manual Review,,new
+52,Agri - English,"The cotton seeds I bought did not germinate even after 10 days.",Product Issue,,new
+53,Agri - English,"Drip irrigation kit was supposed to arrive before sowing, still not delivered.",Delivery Issue,,new
+54,Agri - English,"Technician has not come to install the solar water pump yet.",Installation Issue,,new
+55,Agri - English,"I ordered 20 bags of fertilizer but was charged for 25.",Payment Issue,,new
+56,Agri - English,"The soil moisture sensor is not sending any data to the app.",Device Issue,,new
+57,Agri - English,"The agronomist promised to visit my farm but nobody came and the helpline does not answer.",Service Issue,,new
+58,Agri - Hindi,"खाद की बोरियां फटी हुई मिलीं और आधी खाद बिखर गई।",Product Issue,,new
+59,Agri - Hindi,"कीटनाशक का ऑर्डर दस दिन से नहीं आया।",Delivery Issue,,new
+60,Agri - Hindi,"ड्रिप सिंचाई का इंस्टॉलेशन अधूरा छोड़ दिया।",Installation Issue,,new
+61,Agri - Hindi,"बीज का रिफंड अभी तक नहीं मिला।",Payment Issue,,new
+62,Agri - Hindi,"बैटरी वाला स्प्रेयर चार्ज नहीं हो रहा।",Device Issue,,new
+63,Agri - Marathi,"बियाणे उगवलेच नाहीत, पूर्ण पेरणी वाया गेली.",Product Issue,,new
+64,Agri - Marathi,"सोलर पंप बसवायला अजून कोणी आलं नाही.",Installation Issue,,new
+65,Agri - Marathi,"खताची ऑर्डर अजून मिळाली नाही.",Delivery Issue,,new
+66,Agri - Marathi,"ड्रोन स्प्रेयर मध्येच बंद पडतो.",Device Issue,,new
+67,Agri - Marathi,"हेल्पलाईनवर फोन केला तर कोणी उचलत नाही.",Service Issue,,new
+68,Agri - Mixed/Typos,"Pump ka motor chalu hi nahi ho raha, starter mein problem hai",Device Issue,,new
+69,Agri - Mixed/Typos,"Seeds ka payment UPI se kiya, paisa kat gaya par order confirm nahi hua",Payment Issue,,new
+70,Agri - Mixed/Typos,"Sprinkler set delivery ला 2 weeks झाले, अजून आलं नाही",Delivery Issue,,new
+71,Agri - Mixed/Typos,"Fertilizer ची quality खराब आहे, पिकावर काहीच फरक नाही",Product Issue,,new
+72,Agri - Mixed/Typos,"pestiside not wrking on my crop, insects stil there",Product Issue,,new
+73,Agri - Multi-category,"पैसे कट गए लेकिन बीज की डिलीवरी नहीं हुई।",Payment Issue,Delivery Issue,new
+74,Agri - Multi-category,"Tractor attachment came broken and customer care is not responding",Product Issue,Service Issue,new
+75,Agri - Vague,"तुमच्या कंपनीचा अनुभव वाईट आहे.",Needs Manual Review,,new
+76,Not a complaint,"hello",Not a Complaint,,new
+77,Not a complaint,"नमस्ते, कैसे हो?",Not a Complaint,,new
+78,Not a complaint,"नमस्कार",Not a Complaint,,new
+79,Not a complaint,"Hi there 👋",Not a Complaint,,new
+80,Not a complaint,"Good morning, Shoption team",Not a Complaint,,new
+81,Not a complaint,"Ramesh Patil",Not a Complaint,,new
+82,Not a complaint,"मेरा नाम सुनीता है",Not a Complaint,,new
+83,Not a complaint,"9876543210",Not a Complaint,,new
+84,Not a complaint,"Thank you so much!",Not a Complaint,,new
+85,Not a complaint,"धन्यवाद",Not a Complaint,,new
+86,Not a complaint,"ok",Not a Complaint,,new
+87,Not a complaint,"test",Not a Complaint,,new
+88,Not a complaint,"What is your customer care email address?",Not a Complaint,,new
+89,Not a complaint,"तुमच्या ऑफिसची वेळ काय आहे?",Not a Complaint,,new
+90,Not a complaint,"Kya aap organic khad bechte ho?",Not a Complaint,,new
+91,Not a complaint,"Drip kit ki price kitni hai?",Not a Complaint,,new
+92,Greeting + problem,"Hello, my pump motor is not starting since yesterday.",Device Issue,,new
+93,Greeting + problem,"नमस्ते, मेरा रिफंड अभी तक नहीं आया।",Payment Issue,,new
+94,Greeting + problem,"Ramesh here, the seeds were delivered late after the sowing season.",Delivery Issue,,new
+95,Greeting + problem,"Hi, how do I change the email on my account?",Other,,new
+96,Vague,"Very disappointed with Shoption.",Needs Manual Review,,new
+97,Vague,"सब बेकार है।",Needs Manual Review,,new
+98,Vague,"Kuch theek nahi hai, jaldi dekho.",Needs Manual Review,,new

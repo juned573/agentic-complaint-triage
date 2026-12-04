@@ -19,9 +19,12 @@ sys.path.insert(0, str(PROJECT_ROOT))  # lets this script import the 'app' packa
 
 from app.classifier import MANUAL_REVIEW_LABEL, MODEL, THRESHOLD, classify_complaint  # noqa: E402
 
-TEST_FILE = PROJECT_ROOT / "tests" / "test_complaints.csv"
-RESULTS_FILE = PROJECT_ROOT / "tests" / "results.csv"
-REPORT_FILE = PROJECT_ROOT / "tests" / "accuracy_report.md"
+# Which test file to run: given on the command line, or the default one
+TEST_FILE = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
+             else PROJECT_ROOT / "tests" / "test_complaints.csv")
+SUFFIX = TEST_FILE.stem.replace("test_complaints", "")  # "" for default, "_agri" for agri
+RESULTS_FILE = PROJECT_ROOT / "tests" / f"results{SUFFIX}.csv"
+REPORT_FILE = PROJECT_ROOT / "tests" / f"accuracy_report{SUFFIX}.md"
 DELAY_SECONDS = 5  # pause between complaints to respect the Gemini free-tier rate limit
 
 
@@ -96,7 +99,7 @@ def main():
     correct = sum(r["correct"] for r in records)
     unseen = [r for r in records if r["source"] != "task_example"]
     unseen_correct = sum(r["correct"] for r in unseen)
-    real = [r for r in records if r["expected"] != MANUAL_REVIEW_LABEL]
+    real = [r for r in records if r["expected"] not in (MANUAL_REVIEW_LABEL, "Not a Complaint")]
     auto = [r for r in real if r["status"] == "auto_classified"]
     auto_correct = sum(r["correct"] for r in auto)
     deferred = sum(1 for r in real if r["status"] == "needs_manual_review")
@@ -106,6 +109,7 @@ def main():
     errors = sum(1 for r in records if r["error"])
     exact = sum(r["exact"] for r in records)
     over_tagged = [r for r in records if r["correct"] and not r["exact"]]
+    wrong_auto = sum(1 for r in records if r["status"] == "auto_classified" and not r["correct"])
 
     by_group = defaultdict(lambda: [0, 0])
     for r in records:
@@ -117,7 +121,7 @@ def main():
         "# Accuracy Report",
         "",
         f"- Model: `{MODEL}`  |  Confidence threshold: `{THRESHOLD}`  |  Date: {date.today()}",
-        f"- Test set: {total} complaints (`tests/test_complaints.csv`)",
+        f"- Test set: {total} complaints (`tests/{TEST_FILE.name}`)",
         "",
         "## Summary",
         "",
@@ -127,7 +131,7 @@ def main():
         f"| Exact category match (no extra or missing categories) | {exact}/{total} ({pct(exact, total)}) |",
         f"| Accuracy on unseen tests (excluding task examples used in prompt) | {unseen_correct}/{len(unseen)} ({pct(unseen_correct, len(unseen))}) |",
         f"| Accuracy when auto-classified | {auto_correct}/{len(auto)} ({pct(auto_correct, len(auto))}) |",
-        f"| Wrong auto-classifications | {len(auto) - auto_correct} |",
+        f"| Wrong auto-classifications (any message) | {wrong_auto} |",
         f"| Real complaints sent to manual review | {deferred}/{len(real)} |",
         f"| Vague complaints correctly sent to manual review | {vague_caught}/{len(vague)} |",
         f"| Reviewer agent triggered | {reviewed}/{total} |",

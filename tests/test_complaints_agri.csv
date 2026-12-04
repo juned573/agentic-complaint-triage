@@ -1,0 +1,25 @@
+id,group,text,expected_category,expected_secondary,source
+1,English,"The cotton seeds I bought did not germinate even after 10 days.",Product Issue,,new
+2,English,"Drip irrigation kit was supposed to arrive before sowing, still not delivered.",Delivery Issue,,new
+3,English,"Technician has not come to install the solar water pump yet.",Installation Issue,,new
+4,English,"I ordered 20 bags of fertilizer but was charged for 25.",Payment Issue,,new
+5,English,"The soil moisture sensor is not sending any data to the app.",Device Issue,,new
+6,English,"The agronomist promised to visit my farm but nobody came and the helpline does not answer.",Service Issue,,new
+7,Hindi,"खाद की बोरियां फटी हुई मिलीं और आधी खाद बिखर गई।",Product Issue,,new
+8,Hindi,"कीटनाशक का ऑर्डर दस दिन से नहीं आया।",Delivery Issue,,new
+9,Hindi,"ड्रिप सिंचाई का इंस्टॉलेशन अधूरा छोड़ दिया।",Installation Issue,,new
+10,Hindi,"बीज का रिफंड अभी तक नहीं मिला।",Payment Issue,,new
+11,Hindi,"बैटरी वाला स्प्रेयर चार्ज नहीं हो रहा।",Device Issue,,new
+12,Marathi,"बियाणे उगवलेच नाहीत, पूर्ण पेरणी वाया गेली.",Product Issue,,new
+13,Marathi,"सोलर पंप बसवायला अजून कोणी आलं नाही.",Installation Issue,,new
+14,Marathi,"खताची ऑर्डर अजून मिळाली नाही.",Delivery Issue,,new
+15,Marathi,"ड्रोन स्प्रेयर मध्येच बंद पडतो.",Device Issue,,new
+16,Marathi,"हेल्पलाईनवर फोन केला तर कोणी उचलत नाही.",Service Issue,,new
+17,Mixed/Typos,"Pump ka motor chalu hi nahi ho raha, starter mein problem hai",Device Issue,,new
+18,Mixed/Typos,"Seeds ka payment UPI se kiya, paisa kat gaya par order confirm nahi hua",Payment Issue,,new
+19,Mixed/Typos,"Sprinkler set delivery ला 2 weeks झाले, अजून आलं नाही",Delivery Issue,,new
+20,Mixed/Typos,"Fertilizer ची quality खराब आहे, पिकावर काहीच फरक नाही",Product Issue,,new
+21,Mixed/Typos,"pestiside not wrking on my crop, insects stil there",Product Issue,,new
+22,Multi-category,"पैसे कट गए लेकिन बीज की डिलीवरी नहीं हुई।",Payment Issue,Delivery Issue,new
+23,Multi-category,"Tractor attachment came broken and customer care is not responding",Product Issue,Service Issue,new
+24,Vague,"तुमच्या कंपनीचा अनुभव वाईट आहे.",Needs Manual Review,,new

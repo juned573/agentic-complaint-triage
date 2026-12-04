@@ -38,6 +38,8 @@ def load_config(path: Path = PROJECT_ROOT / "categories.yaml") -> dict:
 
 CONFIG = load_config()
 CATEGORY_NAMES = [c["name"] for c in CONFIG["categories"]]
+NOT_COMPLAINT_LABEL = "Not a Complaint"
+RESPONSES = CONFIG.get("responses", {})
 
 
 # ---------- Build the prompt from the YAML ----------
@@ -51,7 +53,8 @@ def build_system_prompt(config: dict) -> str:
     rules = "\n".join(f"- {r}" for r in config.get("disambiguation_rules", []))
     names = ", ".join(c["name"] for c in config["categories"])
 
-    return f"""You are an expert customer-complaint analyst for an Indian company.
+    company = " ".join(config.get("company_context", "an Indian company").split())
+    return f"""You are an expert customer-complaint analyst for {company}.
 You understand English, Hindi, Marathi and other Indian languages, including
 mixed-language text (Hinglish, Marathi+English), romanized text, spelling
 mistakes, slang and incomplete sentences.
@@ -67,12 +70,24 @@ RULES FOR SIMILAR CATEGORIES:
 
 INSTRUCTIONS:
 - primary_category MUST be exactly one of: {names}
-- - secondary_categories: ONLY when the customer describes a SEPARATE second
+- secondary_categories: ONLY when the customer describes a SEPARATE second
   problem (e.g. money debited AND product not delivered). Do NOT add a
   category just because it is related to, or a possible cause of, the same
   problem. Never repeat the primary category. Most complaints have an
   empty list.
 - Use "Other" only when no category fits.
+- is_complaint: false for greetings, thanks, "ok", small talk, test
+  messages, a name or phone number on its own, and general information
+  questions about the company or its products where no problem is described
+  (e.g. company email or phone, office timings, product availability or price).
+  is_complaint: true for any problem, any request that needs action on the
+  customer's OWN order or account, even when phrased as a "how do I..."
+  question (e.g. "how do I change the email on my account?", cannot log in),
+  and any dissatisfaction even if vague ("not happy", "fix it").
+  A greeting or a name followed by a problem IS a complaint.
+  If false, set primary_category to "Other".
+- If the customer is unhappy but does not say what the problem is, do not
+  guess a category: keep confidence below 0.5 so a human reviews it.
 - confidence must be honest: 0.9+ only when the problem is clear,
   0.5-0.7 when vague or ambiguous, below 0.5 when guessing.
 - sentiment describes the customer's tone (Positive, Negative, Neutral).
@@ -84,7 +99,7 @@ SYSTEM_PROMPT = build_system_prompt(CONFIG)
 
 
 # ---------- Call Gemini (with simple retry) ----------
-def call_gemini(user_prompt: str, retries: int = 3) -> LLMClassification:
+def call_gemini(user_prompt: str, retries: int = 4) -> LLMClassification:
     for attempt in range(retries):
         try:
             response = client.models.generate_content(
@@ -103,7 +118,7 @@ def call_gemini(user_prompt: str, retries: int = 3) -> LLMClassification:
         except Exception:
             if attempt == retries - 1:
                 raise
-            time.sleep(2 * (attempt + 1))  # wait 2s, 4s... then retry
+            time.sleep(3 *2 **attempt)  # wait 2s, 4s... then retry
 
 
 # ---------- Clean up the AI's answer with our own rules ----------
@@ -123,6 +138,24 @@ def classify_complaint(text: str) -> ClassificationResult:
 
     # Step 1: CLASSIFY (first attempt)
     first, valid = clean(call_gemini(f'Classify this customer complaint:\n"""{text}"""'))
+
+    # Not a complaint (greeting, small talk): ask the customer to describe the problem
+    if not first.is_complaint:
+        return ClassificationResult(
+            complaint_text=text,
+            detected_language=first.detected_language,
+            is_mixed_language=first.is_mixed_language,
+            primary_category=NOT_COMPLAINT_LABEL,
+            secondary_categories=[],
+            issue_summary=first.issue_summary,
+            confidence=round(first.confidence, 2),
+            sentiment=first.sentiment,
+            status="not_a_complaint",
+            reviewed_by_agent=False,
+            reasoning=first.reasoning,
+            message=RESPONSES.get("not_a_complaint", ""),
+        )
+
     final, reviewed = first, False
 
     # Step 2: REFLECT (only if unsure or invalid category)
@@ -145,9 +178,11 @@ def classify_complaint(text: str) -> ClassificationResult:
         secondary = []
         reasoning = (f"AI best guess: {final.primary_category} "
                      f"(confidence {final.confidence:.2f}). {final.reasoning}")
+        message = RESPONSES.get("needs_manual_review", "")
     else:
         primary, secondary, reasoning = (final.primary_category,
                                          final.secondary_categories, final.reasoning)
+        message = RESPONSES.get("auto_classified", "").format(category=primary)
 
     return ClassificationResult(
         complaint_text=text,
@@ -161,4 +196,5 @@ def classify_complaint(text: str) -> ClassificationResult:
         status="needs_manual_review" if needs_review else "auto_classified",
         reviewed_by_agent=reviewed,
         reasoning=reasoning,
+        message=message,
     )

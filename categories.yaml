@@ -4,40 +4,52 @@
 # No code changes needed - the classifier reads this file at startup.
 # ------------------------------------------------------------------
 
+# Who the customers are (used in the prompt)
+company_context: >
+  Shoption, an Indian agritech company that sells seeds, fertilizers, crop
+  protection products (pesticides), irrigation equipment (drip and sprinkler
+  kits, solar pumps) and farm devices (sensors, battery sprayers, drones) to
+  farmers, and also sells general products to other customers
+
 categories:
   - name: Product Issue
     description: >
-      Problem with the product itself: not working properly, damaged,
-      broken, defective, poor quality, or poor performance.
+      The product itself is not working, damaged, broken, defective, expired
+      or performing poorly. A general "product not working" complaint belongs
+      here. Includes seeds not germinating, fertilizer or pesticide not
+      working or of poor quality, and items that are leaking or broken.
     examples:
       - "Product is not working properly."
-      - "The box arrived and the product inside was broken."
-      - "प्रोडक्ट की quality बहुत खराब है।"
-      - "प्रॉडक्ट खराब निघाला."
+      - "The pipes in the drip kit cracked within a week."
+      - "बीज की क्वालिटी बहुत खराब है।"
+      - "औषध फवारले पण काही फरक पडला नाही."
 
   - name: Delivery Issue
     description: >
-      Problem with shipping: product not delivered, delayed delivery,
-      wrong item delivered, or wrong address.
+      Problem with shipping: order not delivered, delayed delivery (e.g. arrived
+      after the sowing season), wrong item, wrong variety or wrong quantity
+      delivered, or wrong address.
     examples:
       - "My order has not arrived yet."
       - "मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।"
-      - "Galat product deliver kar diya."
+      - "Galat beej ki variety deliver kar di."
       - "ऑर्डर अजून पोहोचला नाही."
 
   - name: Installation Issue
     description: >
-      Problem with setting up the product: installation pending,
-      installation failed, technician did not come, or technician behaviour.
+      Problem with setting up equipment such as drip or sprinkler systems,
+      solar pumps or sensors: installation pending, failed or left incomplete,
+      technician did not come, or technician behaviour.
     examples:
       - "Technician did not come for installation."
       - "Installation अजून झालेलं नाही."
-      - "AC ka installation abhi tak pending hai."
+      - "Sprinkler ka installation abhi tak pending hai."
 
   - name: Payment Issue
     description: >
       Problem with money: payment failed, money deducted but order not
-      confirmed, refund pending, double charge, or incorrect bill.
+      confirmed, refund pending, double charge, incorrect bill, or EMI /
+      credit deduction problems.
     examples:
       - "Payment deducted but order not confirmed."
       - "रिफंड अभी तक नहीं आया।"
@@ -45,8 +57,9 @@ categories:
 
   - name: Service Issue
     description: >
-      Problem with customer support: rude staff, no response, complaint
-      not resolved, long waiting time, or support delays.
+      Problem with support or advisory service: helpline not responding, rude
+      staff, complaint not resolved, agronomist or field officer did not call
+      back or visit, or long support delays.
     examples:
       - "Customer care is not responding to my calls."
       - "कस्टमर केयर वाले बात ही नहीं करते।"
@@ -54,23 +67,36 @@ categories:
 
   - name: Device Issue
     description: >
-      Problem with an electronic device's functioning: does not turn on,
-      hangs, battery, charging, Wi-Fi/Bluetooth/network connectivity,
-      screen, or other hardware faults.
+      An electronic or motorized device malfunctions: does not turn on, hangs,
+      battery or charging problems, Wi-Fi/Bluetooth/app connectivity, screen or
+      other hardware faults. Covers consumer devices (phones, TVs, laptops,
+      smartwatches, routers) and farm equipment (pump motors, battery sprayers,
+      sensors, weather stations, drones, controllers).
     examples:
-      - "My phone is not connecting to Wi-Fi."
       - "माझं डिव्हाइस चालू होत नाहीये."
-      - "Laptop baar baar hang ho raha hai."
+      - "My phone is not connecting to Wi-Fi."
+      - "The irrigation controller keeps losing its Wi-Fi connection."
+      - "Weather station ka display band ho gaya."
 
   - name: Other
     description: >
-      Complaint that does not fit any category above (e.g. general
-      feedback, account login, unrelated questions).
+      A specific problem or request that does not fit any category above
+      (e.g. account or login problems, changing account details, website
+      errors). Not for vague dissatisfaction with no stated problem.
     examples:
       - "I want to change my account email."
 
 # Rules that help the AI tell similar categories apart
 disambiguation_rules:
-  - "Device Issue vs Product Issue: if the complaint is about an electronic device's power, connectivity, battery, screen or hardware, use Device Issue. If it is about the product being damaged, defective, broken on arrival or poor quality in general, use Product Issue."
-  - "Installation Issue vs Service Issue: if it is about the technician or setup visit, use Installation Issue. If it is about customer-care staff or support response, use Service Issue."
-  - "Payment Issue vs Delivery Issue: if money was deducted/refund is involved, include Payment Issue even if the order was also not delivered (multiple categories allowed)."
+  - "Device Issue vs Product Issue: electronic or motorized equipment (pumps, sprayers, sensors, drones, controllers) with power, charging, connectivity or hardware faults is Device Issue. Seeds, fertilizer, pesticide, pipes, tools, or any product that is damaged, defective or of poor quality is Product Issue."
+  - "Product Issue vs Delivery Issue: damaged, defective, poor quality or expired goods are Product Issue. Late, missing, wrong item, wrong variety or wrong quantity is Delivery Issue."
+  - "If the crop result is poor because the seed, fertilizer or pesticide did not work, use Product Issue."
+  - "Installation Issue vs Service Issue: if it is about the technician or the setup visit, use Installation Issue. If it is about the helpline, support staff or agronomist advice, use Service Issue."
+  - "Payment Issue vs Delivery Issue: payment failed, money deducted but order not confirmed, refund pending or a wrong bill is Payment Issue only. Add Delivery Issue as a second category only if the customer explicitly says the goods did not arrive, arrived late or were wrong."
+  - "If the customer only says the product is not working, without describing an electronic device with a power, connectivity or hardware fault, use Product Issue."
+
+# Messages shown to the customer for each outcome (configurable)
+responses:
+  not_a_complaint: "Hello! Thank you for contacting Shoption. Please tell us how we can help you, or describe the problem you are facing. If you would like to talk to someone, our helpline team will contact you."
+  needs_manual_review: "Thank you for reaching out. A member of our support team will review your message and get back to you."
+  auto_classified: "Thank you. Your complaint has been registered as a {category}. Our team will look into it."

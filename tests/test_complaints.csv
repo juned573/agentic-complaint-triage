@@ -50,3 +50,6 @@ id,group,text,expected_category,expected_secondary,source
 49,Vague,"Not happy.",Needs Manual Review,,new
 50,Vague,"बहुत बुरा अनुभव रहा।",Needs Manual Review,,new
 51,Vague,"It's not right, fix it.",Needs Manual Review,,new
+52,Not a complaint,"hello",Not a Complaint,,new
+53,Not a complaint,"नमस्ते, कैसे हो?",Not a Complaint,,new
+54,Not a complaint,"नमस्कार",Not a Complaint,,new

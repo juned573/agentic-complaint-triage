@@ -12,6 +12,9 @@ from pydantic import BaseModel, Field
 
 # ---------- 1. What Gemini must return ----------
 class LLMClassification(BaseModel):
+    is_complaint: bool = Field(
+        description="False only if the message describes no problem at all (greeting, thanks, small talk, test message)"
+    )
     detected_language: str = Field(
         description="Main language of the complaint, e.g. English, Hindi, Marathi, Hinglish (Hindi+English), Marathi+English"
     )
@@ -55,8 +58,11 @@ class ClassificationResult(BaseModel):
     issue_summary: str
     confidence: float
     sentiment: Literal["Positive", "Negative", "Neutral"]
-    status: Literal["auto_classified", "needs_manual_review"]
+    status: Literal["auto_classified", "needs_manual_review", "not_a_complaint"]
     reviewed_by_agent: bool = Field(
-        description="True if the low-confidence reviewer step was run"
+    description="True if the low-confidence reviewer step was run"
     )
     reasoning: str
+    message: str = Field(
+        description="Customer-facing reply text for this outcome (from categories.yaml)"
+    )
