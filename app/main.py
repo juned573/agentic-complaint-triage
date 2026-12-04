@@ -7,6 +7,7 @@ Docs:  http://127.0.0.1:8000/docs
 from typing import List
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from app.classifier import CONFIG, MODEL, THRESHOLD, classify_complaint
@@ -41,6 +42,10 @@ class BatchResponse(BaseModel):
 
 
 # ---------- Endpoints ----------
+@app.get("/", include_in_schema=False)
+def root():
+    """Send visitors of the base URL to the interactive API docs."""
+    return RedirectResponse(url="/docs")
 @app.get("/health")
 def health():
     """Check the service is running and see current settings."""
