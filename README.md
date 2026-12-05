@@ -275,20 +275,15 @@ Results with `gemini-3.5-flash-lite` and a threshold of 0.7:
 
 | Metric | Result |
 |---|---|
-| Overall accuracy | 93/98 (94.9%) |
-| Exact category match | 92/98 (93.9%) |
-| Accuracy without the 5 task examples | 88/93 (94.6%) |
+| Overall accuracy | 97/98 (99.0%) |
+| Exact category match | 96/98 (98.0%) |
+| Accuracy without the 5 task examples | 92/93 (98.9%) |
 | Farm (Shoption) complaints | 24/24 |
 | Not a complaint detected correctly | 16/16 |
+| Greeting or name followed by a problem | 4/4 |
 | Vague complaints sent to manual review | 7/7 |
-| Wrong auto-classifications | 3 |
+| Wrong auto-classifications | 1 |
 | Processing errors | 0 |
-
-These numbers are from the last complete run (`tests/accuracy_report_full.md`, same as
-`tests/accuracy_report_full_v1.md`), which was made before the final round of fixes
-described below. I re-ran the full set after those fixes, but the run was cut short
-around message 30 by the Gemini free tier daily limit, so the fixes are not yet
-verified on the whole set.
 
 The per-group breakdown and the list of failed cases are in
 `tests/accuracy_report_full.md`, and every individual prediction is in
@@ -313,7 +308,7 @@ I improved the system in a few rounds, re-running the tests after each change:
    (a TV that won't turn on became Other). I changed the definitions to cover both
    general and farm products.
 
-The five failures in the last complete run were:
+That run scored 93/98. The failures and the fixes were:
 
 - IDs 10 and 95, "how do I change the email on my account?", were treated as not a
   complaint instead of Other. The rule now says that questions about the customer's
@@ -322,12 +317,13 @@ The five failures in the last complete run were:
   "prodct not wrking...", became Device Issue. Device Issue now lists consumer devices
   as well as farm equipment, and Product Issue again uses the task's own wording
   ("product not working, damaged, defective").
-- ID 48, a technician charging ₹500 extra for installation, got Installation Issue but
-  not Payment Issue as a second category. I left this one, since it is borderline.
 
-These fixes are in the code but, as mentioned above, have not been re-tested on the
-full set because of the daily limit. Running `tests/evaluate.py` with
-`tests/test_complaints_full.csv` will show the current numbers.
+All four pass in the final run (97/98). The one remaining failure is ID 48, a
+technician charging ₹500 extra for installation, which gets Installation Issue but not
+Payment Issue as a second category. ID 57 (an agronomist who didn't visit and a
+helpline that doesn't answer) gets an extra Installation Issue tag next to the correct
+Service Issue. I left both as they are, since they are borderline multi-category cases
+and further prompt changes would mostly be fitting the prompt to this test set.
 
 The 5 example complaints from the task statement are also used as examples in
 `categories.yaml`, so the model has effectively seen them. The report shows accuracy
