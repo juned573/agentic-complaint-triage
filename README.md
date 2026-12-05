@@ -19,6 +19,7 @@ There is a simple web page for trying it out and a REST API for connecting it to
 systems. Built with Python, FastAPI, Jinja2 and the Google Gemini API.
 
 **Live demo:** https://multilingual-complaint-classifier-pi1jx8crr.vercel.app
+**video demo:** https://github.com/user-attachments/assets/b5f63f7a-8bc9-4193-a944-1db5ee65e356
 
 The link opens the web page: click one of the examples, or type a complaint in any
 language and press Classify to see the category, the reply to the customer and all the
