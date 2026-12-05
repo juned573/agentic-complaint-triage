@@ -17,6 +17,13 @@ forced into a category.
 
 Built with Python, FastAPI and the Google Gemini API.
 
+**Live demo:** https://multilingual-complaint-classifier-ojjo0oxp4.vercel.app
+
+The link opens the interactive API page. Choose POST /classify, click "Try it out",
+enter a complaint such as `{"text": "बैटरी वाला स्प्रेयर चार्ज नहीं हो रहा।"}` and
+click "Execute". The demo runs on free tiers (Vercel and the Gemini API), so please try
+a few messages at a time rather than large batches.
+
 ## How it works
 
 The classification is done by an LLM (Gemini) rather than a trained model or keyword
@@ -331,9 +338,51 @@ without them as well. The test set is fairly small and I wrote it myself, so the
 complaints are cleaner than real ones would be. I'd treat these results as a good
 sanity check, not as proof of how it would do in production.
 
+## Deployment
+
+The live demo is hosted on Vercel, which runs the FastAPI app as a serverless function
+and redeploys automatically whenever I push to the `main` branch on GitHub.
+
+Two small files make this work:
+
+- `api/index.py` imports the existing FastAPI app from `app/main.py`. Vercel treats
+  Python files in the `api` folder as functions, so this is just the entry point and
+  no code is duplicated.
+- `vercel.json` sends every URL (`/docs`, `/classify`, `/health` and so on) to that
+  function while keeping the original path, and makes sure `categories.yaml` is
+  shipped with it, since the classifier reads it at startup.
+
+The API key is not in the repository. On Vercel it is stored as an environment
+variable (`GEMINI_API_KEY`, together with `GEMINI_MODEL` and `CONFIDENCE_THRESHOLD`) in
+the project settings, and the code reads it with `os.getenv` the same way it reads the
+local `.env` file. The hosted demo uses a separate API key from the one I use for
+development, so visitors to the demo can't use up the quota needed for testing.
+
+Because the function only runs when a request comes in, there is no server that goes
+to sleep. The first request after a quiet period can take a couple of seconds to start.
+Serverless functions also have a time limit per request, which is fine for single
+complaints but means a large `/classify/batch` request may time out on the demo.
+
+A few things I ran into while setting it up:
+
+- `requirements.txt` had been created with `pip freeze > requirements.txt` in Windows
+  PowerShell, which saves the file as UTF-16. Vercel's build couldn't read it, so I
+  re-saved it as UTF-8.
+- With a plain rewrite rule, the app received `/api/index` as the path for every
+  request and answered "Not Found". Using a `routes` entry instead passes the original
+  path through.
+- Vercel protects new deployments with a login by default, so I turned off Deployment
+  Protection to make the demo link public.
+
+To deploy your own copy: import the GitHub repository into Vercel, add the three
+environment variables above in the project settings, and deploy. No build settings
+need to be changed.
+
 ## Project structure
 
 ```
+api/
+  index.py               entry point for Vercel (loads app/main.py)
 app/
   main.py                FastAPI endpoints
   classifier.py          prompt, Gemini call, validation and review step
@@ -349,6 +398,7 @@ tests/
 categories.yaml          company description, categories, rules, reply messages
 .env.example             settings template (copy to .env and add your key)
 requirements.txt
+vercel.json              Vercel routing and build settings
 ```
 
 ## Limitations
@@ -363,8 +413,8 @@ requirements.txt
 
 ## What I'd add next
 
-- Host the API so it can be tried from a link without installing anything, and add a
-  simple web page with a text box instead of the developer docs page.
+- Add a simple web page with a text box for the live demo, instead of the developer
+  docs page.
 - Map each category to the team that handles it and send the result to a ticketing or
   CRM system.
 - Suggest a resolution for each complaint based on the company's own SOPs and knowledge
