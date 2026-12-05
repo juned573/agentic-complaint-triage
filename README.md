@@ -282,7 +282,6 @@ Results with `gemini-3.5-flash-lite` and a threshold of 0.7:
 | Not a complaint detected correctly | 16/16 |
 | Vague complaints sent to manual review | 7/7 |
 | Wrong auto-classifications | 3 |
-| Second review used | 8/98 |
 | Processing errors | 0 |
 
 These numbers are from the last complete run (`tests/accuracy_report_full.md`, same as
