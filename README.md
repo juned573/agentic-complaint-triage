@@ -19,11 +19,10 @@ Built with Python, FastAPI and the Google Gemini API.
 
 **Live demo:** https://multilingual-complaint-classifier-ojjo0oxp4.vercel.app
 
-The link opens the interactive API page. Choose POST /classify, click "Try it out",
-enter a complaint such as `{"text": "बैटरी वाला स्प्रेयर चार्ज नहीं हो रहा।"}` and
-click "Execute". The demo runs on free tiers (Vercel and the Gemini API), so please try
-a few messages at a time rather than large batches.
-
+The link opens a simple web page: click one of the examples, or type a complaint in any
+language and press Classify to see the category, the reply to the customer and all the
+details. The API documentation is at `/docs`. The demo runs on free tiers (Vercel and
+the Gemini API), so please try a few messages at a time.
 ## How it works
 
 The classification is done by an LLM (Gemini) rather than a trained model or keyword
@@ -129,8 +128,7 @@ that did not work.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | / | Redirects to the interactive docs |
-| GET | /health | Status, model name and threshold |
+| GET / POST | / | Web page for trying the classifier || GET | /health | Status, model name and threshold |
 | GET | /categories | Configured categories |
 | POST | /classify | Classify one message |
 | POST | /classify/batch | Classify up to 20 messages |
@@ -387,6 +385,7 @@ app/
   main.py                FastAPI endpoints
   classifier.py          prompt, Gemini call, validation and review step
   schemas.py             Pydantic models for input and output
+  templates/index.html   web page, filled in by FastAPI with Jinja2
 tests/
   test_complaints_full.csv     main test set (98 messages)
   test_complaints.csv          original general test set (54 messages)

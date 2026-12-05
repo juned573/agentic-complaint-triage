@@ -1,19 +1,23 @@
 """
-FastAPI app: exposes the complaint classifier as a REST API.
+FastAPI app: the web page (UI) and the REST API for the complaint classifier.
 
-Run:   uvicorn app.main:app --reload
+Run:   py -m uvicorn app.main:app --reload
+Page:  http://127.0.0.1:8000/
 Docs:  http://127.0.0.1:8000/docs
 """
-from typing import List
+from pathlib import Path
+from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from app.classifier import CONFIG, MODEL, THRESHOLD, classify_complaint
+from app.classifier import CATEGORY_NAMES, CONFIG, MODEL, THRESHOLD, classify_complaint
 from app.schemas import BatchComplaintRequest, ClassificationResult, ComplaintRequest
 
-MAX_BATCH = 20  # protects the Gemini free-tier rate limit
+MAX_BATCH = 20          # protects the Gemini free-tier rate limit
+MAX_TEXT_LENGTH = 1000  # longest complaint accepted from the web page
 
 app = FastAPI(
     title="Multilingual Complaint Classifier",
@@ -24,6 +28,71 @@ app = FastAPI(
     ),
     version="1.0.0",
 )
+
+# The web page template lives in app/templates/index.html
+templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
+
+# Example complaints for the buttons on the web page: key -> (button label, text)
+EXAMPLES = {
+    "marathi": ("Marathi", "माझं डिव्हाइस चालू होत नाहीये."),
+    "hinglish": ("Hinglish", "Seeds ka payment UPI se kiya, paisa kat gaya par order confirm nahi hua"),
+    "hindi": ("Hindi, two problems", "पैसे कट गए लेकिन बीज की डिलीवरी नहीं हुई।"),
+    "english": ("English", "Technician has not come to install the solar water pump yet."),
+    "greeting": ("Greeting", "hello"),
+    "vague": ("Vague", "Very disappointed with Shoption."),
+}
+
+
+# ---------- Web page helpers ----------
+def render_page(request: Request, text: str = "", result=None, error: Optional[str] = None):
+    """Fill in the page template and send it back."""
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "text": text,
+            "result": result,
+            "error": error,
+            "examples": EXAMPLES,
+            "categories": CATEGORY_NAMES,
+            "threshold": THRESHOLD,
+            "model": MODEL,
+        },
+    )
+
+
+def classify_for_page(request: Request, text: str):
+    """Check the text, classify it and show the page with the result or a friendly error."""
+    text = (text or "").strip()
+    if not text:
+        return render_page(request, error="Please type a complaint first.")
+    if len(text) > MAX_TEXT_LENGTH:
+        return render_page(
+            request, text=text,
+            error=f"Please keep the complaint under {MAX_TEXT_LENGTH} characters.",
+        )
+    try:
+        return render_page(request, text=text, result=classify_complaint(text))
+    except Exception as e:
+        print(f"Classification failed: {e}")  # real reason, visible in the terminal / Vercel logs
+        return render_page(
+            request, text=text,
+            error="The classification service is busy or unavailable right now. "
+                  "Please try again in a minute.",
+        )
+# ---------- Web page ----------
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home(request: Request, example: Optional[str] = None):
+    """The web page. /?example=marathi fills in and classifies an example complaint."""
+    if example in EXAMPLES:
+        return classify_for_page(request, EXAMPLES[example][1])
+    return render_page(request)
+
+
+@app.post("/", response_class=HTMLResponse, include_in_schema=False)
+def home_submit(request: Request, text: str = Form("")):
+    """Handles the Classify button on the web page."""
+    return classify_for_page(request, text)
 
 
 # ---------- Response shapes used only by the batch endpoint ----------
@@ -41,11 +110,7 @@ class BatchResponse(BaseModel):
     failures: List[BatchFailure]
 
 
-# ---------- Endpoints ----------
-@app.get("/", include_in_schema=False)
-def root():
-    """Send visitors of the base URL to the interactive API docs."""
-    return RedirectResponse(url="/docs")
+# ---------- API endpoints ----------
 @app.get("/health")
 def health():
     """Check the service is running and see current settings."""

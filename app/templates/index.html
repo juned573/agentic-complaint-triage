@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoption Complaint Classifier</title>
+<style>
+  :root {
+    --bg: #f5f7f5; --card: #ffffff; --text: #1d2a22; --muted: #5d6b62;
+    --border: #dde5df; --accent: #2e7d4f; --accent-soft: #e6f2ea;
+    --warn: #8a4f00; --warn-soft: #fdf1e1; --info: #2f5d9e; --info-soft: #e7eef9;
+    --error: #b3261e; --error-soft: #fbe9e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121814; --card: #1b231e; --text: #e4ebe6; --muted: #9aa89f;
+      --border: #2c3830; --accent: #5cbf85; --accent-soft: #1f3327;
+      --warn: #f0b35a; --warn-soft: #3a2c17; --info: #8fb4ec; --info-soft: #1c2a40;
+      --error: #f28b82; --error-soft: #3b1f1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+                 "Noto Sans Devanagari", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px; margin-top: 16px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip {
+    padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--text); text-decoration: none; font-size: 0.88rem; background: var(--bg);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  textarea {
+    width: 100%; min-height: 110px; padding: 12px; font: inherit; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button {
+    margin-top: 10px; padding: 10px 22px; font: inherit; font-weight: 600; color: #fff;
+    background: var(--accent); border: 0; border-radius: 8px; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+  .s-auto { background: var(--accent-soft); color: var(--accent); }
+  .s-review { background: var(--warn-soft); color: var(--warn); }
+  .s-none { background: var(--info-soft); color: var(--info); }
+  .category { font-size: 1.35rem; font-weight: 700; margin: 8px 0 4px; }
+  .reply {
+    border-left: 3px solid var(--accent); padding: 8px 12px; margin-top: 12px;
+    background: var(--bg); border-radius: 0 8px 8px 0;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { width: 38%; color: var(--muted); font-weight: 500; }
+  tr:last-child th, tr:last-child td { border-bottom: 0; }
+  .bar { position: relative; height: 8px; max-width: 260px; margin-top: 6px; background: var(--border); border-radius: 4px; }
+  .bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .bar i { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--text); }
+  .error { background: var(--error-soft); color: var(--error); border-color: transparent; }
+  footer { margin-top: 24px; text-align: center; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Shoption Complaint Classifier</h1>
+    <p class="muted">Multilingual customer complaint classification for an agritech company</p>
+  </header>
+
+  <section class="card">
+    <h2>About this project</h2>
+    <p>Customers can write a complaint in English, Hindi, Marathi, other Indian languages,
+       or a mix of them. The system works out the actual problem, assigns a category,
+       writes a short English summary and prepares a reply for the customer.</p>
+    <p>If it isn't confident enough (confidence below {{ threshold }}), the complaint is
+       sent to a person for manual review instead of being given a wrong category.
+       Messages that aren't complaints, like greetings, get a reply asking how we can help.</p>
+    <p class="muted">Categories: {{ categories | join(", ") }}</p>
+  </section>
+
+  <section class="card">
+    <h2>Try it</h2>
+    <p class="muted">Click an example, or type your own complaint below and press Classify.</p>
+    <div class="chips">
+      {% for key, ex in examples.items() %}
+      <a class="chip" href="/?example={{ key }}">{{ ex[0] }}</a>
+      {% endfor %}
+    </div>
+    <form method="post" action="/">
+      <textarea name="text" maxlength="1000"
+        placeholder="For example: Drip irrigation kit was supposed to arrive before sowing, still not delivered.">{{ text }}</textarea>
+      <button type="submit">Classify</button>
+    </form>
+  </section>
+
+  {% if error %}
+  <section class="card error">{{ error }}</section>
+  {% endif %}
+
+  {% if result %}
+  {% set status_labels = {"auto_classified": "Auto-classified", "needs_manual_review": "Needs manual review", "not_a_complaint": "Not a complaint"} %}
+  {% set status_class = {"auto_classified": "s-auto", "needs_manual_review": "s-review", "not_a_complaint": "s-none"} %}
+  <section class="card">
+    <h2>Result</h2>
+    <span class="badge {{ status_class[result.status] }}">{{ status_labels[result.status] }}</span>
+    <div class="category">
+      {{ result.primary_category }}{% if result.secondary_categories %} + {{ result.secondary_categories | join(" + ") }}{% endif %}
+    </div>
+    <p>{{ result.issue_summary }}</p>
+    <div class="reply"><strong>Reply to the customer:</strong><br>{{ result.message }}</div>
+  </section>
+
+  <section class="card">
+    <h2>Details</h2>
+    <table>
+      <tr><th>Complaint</th><td>{{ result.complaint_text }}</td></tr>
+      <tr><th>Primary category</th><td>{{ result.primary_category }}</td></tr>
+      <tr><th>Secondary categories</th><td>{{ result.secondary_categories | join(", ") if result.secondary_categories else "None" }}</td></tr>
+      <tr><th>Status</th><td>{{ result.status }}</td></tr>
+      <tr>
+        <th>Confidence</th>
+        <td>{{ "%.2f" | format(result.confidence) }} (threshold {{ threshold }})
+          <div class="bar">
+            <span style="width: {{ (result.confidence * 100) | round | int }}%"></span>
+            <i style="left: {{ (threshold * 100) | round | int }}%"></i>
+          </div>
+        </td>
+      </tr>
+      <tr><th>Detected language</th><td>{{ result.detected_language }}{% if result.is_mixed_language %} (mixed){% endif %}</td></tr>
+      <tr><th>Sentiment</th><td>{{ result.sentiment }}</td></tr>
+      <tr><th>Second review used</th><td>{{ "Yes" if result.reviewed_by_agent else "No" }}</td></tr>
+      <tr><th>Reasoning</th><td>{{ result.reasoning }}</td></tr>
+    </table>
+  </section>
+  {% endif %}
+
+  <footer class="muted">
+    Model: {{ model }} &middot;
+    <a href="/docs">API docs</a> &middot;
+    <a href="https://github.com/juned573/multilingual-complaint-classifier">GitHub</a>
+  </footer>
+</main>
+</body>
+</html>
