@@ -17,7 +17,8 @@ forced into a category.
 
 Built with Python, FastAPI and the Google Gemini API.
 
-**Live demo:** https://multilingual-complaint-classifier-ojjo0oxp4.vercel.app
+**Live demo:** [https://multilingual-complaint-classifier-pi1jx8crr.vercel.app/]
+
 
 The link opens a simple web page: click one of the examples, or type a complaint in any
 language and press Classify to see the category, the reply to the customer and all the
