@@ -15,15 +15,16 @@ about office timings) get a reply asking the customer how we can help. Complaint
 are too vague to classify are sent to a person for manual review instead of being
 forced into a category.
 
-Built with Python, FastAPI and the Google Gemini API.
+There is a simple web page for trying it out and a REST API for connecting it to other
+systems. Built with Python, FastAPI, Jinja2 and the Google Gemini API.
 
-**Live demo:** [https://multilingual-complaint-classifier-pi1jx8crr.vercel.app/]
+**Live demo:** https://multilingual-complaint-classifier-pi1jx8crr.vercel.app
 
-
-The link opens a simple web page: click one of the examples, or type a complaint in any
+The link opens the web page: click one of the examples, or type a complaint in any
 language and press Classify to see the category, the reply to the customer and all the
-details. The API documentation is at `/docs`. The demo runs on free tiers (Vercel and
-the Gemini API), so please try a few messages at a time.
+details. The API documentation is linked at the bottom of the page (`/docs`). The demo
+runs on free tiers (Vercel and the Gemini API), so please try a few messages at a time.
+
 ## How it works
 
 The classification is done by an LLM (Gemini) rather than a trained model or keyword
@@ -34,7 +35,7 @@ model would need a large labelled multilingual dataset, which I didn't have.
 The flow for one message:
 
 ```
-POST /classify
+complaint from the web page or POST /classify
   -> build the prompt from categories.yaml
   -> Gemini returns JSON (is it a complaint?, category, language, summary,
      confidence, sentiment)
@@ -64,8 +65,13 @@ Some details:
 - Whether a complaint is auto-classified or sent to manual review is decided in code
   using the threshold, not by the model. The model's best guess is still kept in the
   `reasoning` field so the person reviewing it has a starting point.
-- The second review only runs for unclear complaints, so most messages need a single
-  API call. Messages that are not complaints skip it completely.
+- The second review works like a small agent loop: the system classifies the message,
+  checks its own answer, and if it isn't sure it looks at the complaint again with its
+  first answer in front of it before deciding. The `reviewed_by_agent` field shows when
+  this happened. It only runs for unclear complaints, so most messages need a single
+  API call, and messages that are not complaints skip it completely.
+- If Gemini is busy or briefly unavailable, the call is retried up to four times, with
+  the wait doubling each time (3, 6 and 12 seconds).
 - A complaint can have more than one category. `primary_category` is the main one and
   `secondary_categories` lists the others, but only when the customer describes a
   separate second problem (e.g. money debited and seeds not delivered).
@@ -125,11 +131,18 @@ For example Device Issue covers phones and TVs as well as pump motors, battery s
 and soil sensors, and Product Issue covers seeds that did not germinate and fertilizer
 that did not work.
 
-## API
+## Web page and API
+
+The web page (`app/templates/index.html`) is filled in by FastAPI on the server, so it
+needs no JavaScript. It has a short description of the project, example buttons, a text
+box, the result with the reply to the customer, and a details table with every field
+the API returns. Both the page and the API use the same classifier.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET / POST | / | Web page for trying the classifier || GET | /health | Status, model name and threshold |
+| GET / POST | / | Web page for trying the classifier |
+| GET | /docs | Interactive API documentation |
+| GET | /health | Status, model name and threshold |
 | GET | /categories | Configured categories |
 | POST | /classify | Classify one message |
 | POST | /classify/batch | Classify up to 20 messages |
@@ -172,7 +185,9 @@ In the batch endpoint, if one message fails the others are still returned, and t
 failed ones are listed under `failures`.
 
 Errors: 400 if a batch has more than 20 messages, 422 for empty or invalid input,
-503 if the Gemini call fails.
+503 if the Gemini call fails. The web page shows a short message instead (for example
+"Please type a complaint first"), and complaints on the page are limited to 1000
+characters.
 
 ## Running it on your own machine
 
@@ -233,9 +248,10 @@ py -m uvicorn app.main:app --reload          (Windows)
 python -m uvicorn app.main:app --reload      (Mac / Linux)
 ```
 
-Open http://127.0.0.1:8000/docs, choose POST /classify, click "Try it out", paste a
-complaint such as `{"text": "मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।"}` and click
-"Execute". If port 8000 is already in use, add `--port 8002` and use that port instead.
+Open http://127.0.0.1:8000 for the web page, or http://127.0.0.1:8000/docs to try the
+API directly (choose POST /classify, click "Try it out", enter
+`{"text": "मेरा प्रोडक्ट अभी तक डिलीवर नहीं हुआ।"}` and click "Execute"). If port 8000 is
+already in use, add `--port 8002` and use that port instead.
 
 I'm using `py -m uvicorn` instead of just `uvicorn` because Windows Smart App Control
 blocked `uvicorn.exe` on my machine.
@@ -347,9 +363,9 @@ Two small files make this work:
 - `api/index.py` imports the existing FastAPI app from `app/main.py`. Vercel treats
   Python files in the `api` folder as functions, so this is just the entry point and
   no code is duplicated.
-- `vercel.json` sends every URL (`/docs`, `/classify`, `/health` and so on) to that
-  function while keeping the original path, and makes sure `categories.yaml` is
-  shipped with it, since the classifier reads it at startup.
+- `vercel.json` sends every URL (`/`, `/docs`, `/classify` and so on) to that function
+  while keeping the original path, and makes sure `categories.yaml` and the page
+  template are shipped with it, since the app reads them at startup.
 
 The API key is not in the repository. On Vercel it is stored as an environment
 variable (`GEMINI_API_KEY`, together with `GEMINI_MODEL` and `CONFIDENCE_THRESHOLD`) in
@@ -372,10 +388,14 @@ A few things I ran into while setting it up:
   path through.
 - Vercel protects new deployments with a login by default, so I turned off Deployment
   Protection to make the demo link public.
+- Every deployment gets its own URL that stays on that version, so the demo link is the
+  project's production domain, which always points to the latest deployment.
+- Notepad sometimes saved edited files as UTF-16 as well, so I check the encoding
+  before pushing anything Vercel has to read.
 
 To deploy your own copy: import the GitHub repository into Vercel, add the three
-environment variables above in the project settings, and deploy. No build settings
-need to be changed.
+environment variables above in the project settings, turn off Deployment Protection if
+the link should be public, and deploy. No build settings need to be changed.
 
 ## Project structure
 
@@ -383,7 +403,7 @@ need to be changed.
 api/
   index.py               entry point for Vercel (loads app/main.py)
 app/
-  main.py                FastAPI endpoints
+  main.py                web page routes and API endpoints
   classifier.py          prompt, Gemini call, validation and review step
   schemas.py             Pydantic models for input and output
   templates/index.html   web page, filled in by FastAPI with Jinja2
@@ -408,13 +428,16 @@ vercel.json              Vercel routing and build settings
 - The confidence score comes from the model itself, so the 0.7 threshold may need
   adjusting on real data.
 - Borderline complaints can get an extra secondary category, or miss one.
-- The free tier limits how many messages can be processed per day.
+- The free tier limits how many messages can be processed per day, and the public demo
+  has no login, so heavy use by others can use up the demo key's daily quota.
 - The reply messages are in English only.
+- Large batch requests can hit the serverless time limit on the hosted demo.
 
 ## What I'd add next
 
-- Add a simple web page with a text box for the live demo, instead of the developer
-  docs page.
+- Extend the web page into a small dashboard for the support team, where they can see
+  incoming complaints, filter them by category or status, and correct a category with
+  one click.
 - Map each category to the team that handles it and send the result to a ticketing or
   CRM system.
 - Suggest a resolution for each complaint based on the company's own SOPs and knowledge
