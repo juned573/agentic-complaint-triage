@@ -3,12 +3,12 @@ Tests for logging: the right events are written, every request gets an ID,
 and complaint text (which can contain personal details) never appears in logs.
 """
 import logging
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from langgraph.types import RetryPolicy
 
-from app import classifier
+from app import classifier, graph
 from app.classifier import classify_complaint
 from app.logging_config import LOGGER_NAME, kv
 from app.main import app
@@ -79,26 +79,36 @@ def test_classification_and_request_share_the_same_id(fake_gemini, llm, logs):
     assert any("event=request " in line and "request_id=same0001" in line for line in lines)
 
 
-def test_gemini_retry_is_logged_as_warning(monkeypatch, llm, logs):
+def test_failed_gemini_attempt_is_logged_as_warning(monkeypatch, llm, logs):
     attempts = []
 
-    def generate(**kwargs):
+    def call(prompt):
         attempts.append(1)
         if len(attempts) < 2:
             raise ConnectionError("busy")
-        return SimpleNamespace(parsed=llm(), text="")
+        return llm()
 
-    monkeypatch.setattr(
-        classifier, "client", SimpleNamespace(models=SimpleNamespace(generate_content=generate))
-    )
-    monkeypatch.setattr(classifier.time, "sleep", lambda seconds: None)
+    fast_retry = RetryPolicy(initial_interval=0.0, max_attempts=4, jitter=False,
+                             retry_on=Exception)
+    monkeypatch.setattr(classifier, "call_gemini", call)
+    monkeypatch.setattr(graph, "complaint_graph", graph.build_graph(retry_policy=fast_retry))
 
-    classifier.call_gemini("test")
+    classify_complaint("pump broken")
 
     warnings = [r for r in logs.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1
-    assert "event=gemini_retry" in warnings[0].getMessage()
+    assert "event=gemini_attempt_failed" in warnings[0].getMessage()
     assert "error=ConnectionError" in warnings[0].getMessage()
+
+
+def test_final_gemini_failure_is_logged_as_error(fake_gemini, logs):
+    fake_gemini.queue(RuntimeError("Gemini is down"))
+
+    with pytest.raises(RuntimeError):
+        classify_complaint("pump broken")
+
+    errors = [r.getMessage() for r in logs.records if r.levelno == logging.ERROR]
+    assert any("event=gemini_failed" in e for e in errors)
 
 
 def test_failed_classification_on_the_page_is_logged_as_error(fake_gemini, logs):

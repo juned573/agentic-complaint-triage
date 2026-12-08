@@ -17,7 +17,7 @@ os.environ["CONFIDENCE_THRESHOLD"] = "0.7"
 
 import pytest  # noqa: E402
 
-from app import classifier  # noqa: E402
+from app import classifier, graph  # noqa: E402
 from app.schemas import LLMClassification  # noqa: E402
 
 
@@ -49,7 +49,7 @@ class FakeGemini:
         """Prepare the answers Gemini will 'give', in order. An Exception is raised instead."""
         self.answers.extend(answers)
 
-    def __call__(self, user_prompt, retries=4):
+    def __call__(self, user_prompt):
         self.prompts.append(user_prompt)
         if not self.answers:
             raise AssertionError("Gemini was called more times than the test expected")
@@ -65,9 +65,12 @@ class FakeGemini:
 
 @pytest.fixture
 def fake_gemini(monkeypatch):
-    """Replace the real Gemini call for the duration of one test."""
+    """Replace the real Gemini call for the duration of one test.
+    The graph is rebuilt without retries, so a failure is reported at once instead
+    of being retried with real waits (retries are tested in test_graph.py)."""
     fake = FakeGemini()
     monkeypatch.setattr(classifier, "call_gemini", fake)
+    monkeypatch.setattr(graph, "complaint_graph", graph.build_graph(retry_policy=None))
     return fake
 
 

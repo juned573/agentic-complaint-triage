@@ -1,8 +1,9 @@
 """
-Core classifier: prompt + Gemini call + agentic reviewer step.
+Classifier building blocks: settings, the prompt, the Gemini model (through
+LangChain), and our own validation rules.
 
-Flow:  classify  ->  (if unsure) reviewer re-checks  ->  decide
-       auto_classified  OR  needs_manual_review
+The workflow itself (classify -> review if unsure -> decide) lives in app/graph.py
+as a LangGraph graph. classify_complaint() below runs it and logs the result.
 """
 import logging
 import os
@@ -11,8 +12,8 @@ from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.logging_config import error_details, log_event
 from app.schemas import ClassificationResult, LLMClassification
@@ -22,14 +23,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.7"))
 MANUAL_REVIEW_LABEL = "Needs Manual Review"
+NOT_COMPLAINT_LABEL = "Not a Complaint"
 
 if not API_KEY:
     raise RuntimeError("GEMINI_API_KEY is missing. Add it to the .env file.")
-
-client = genai.Client(api_key=API_KEY)
 
 
 # ---------- Load configurable categories ----------
@@ -40,7 +40,6 @@ def load_config(path: Path = PROJECT_ROOT / "categories.yaml") -> dict:
 
 CONFIG = load_config()
 CATEGORY_NAMES = [c["name"] for c in CONFIG["categories"]]
-NOT_COMPLAINT_LABEL = "Not a Complaint"
 RESPONSES = CONFIG.get("responses", {})
 
 
@@ -100,31 +99,21 @@ INSTRUCTIONS:
 SYSTEM_PROMPT = build_system_prompt(CONFIG)
 
 
-# ---------- Call Gemini (with simple retry) ----------
-def call_gemini(user_prompt: str, retries: int = 4) -> LLMClassification:
-    for attempt in range(retries):
-        try:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    response_schema=LLMClassification,
-                    temperature=0.0,
-                ),
-            )
-            if response.parsed is not None:
-                return response.parsed
-            return LLMClassification.model_validate_json(response.text)
-        except Exception as e:
-            if attempt == retries - 1:
-                log_event("gemini_failed", logging.ERROR, attempts=retries, **error_details(e))
-                raise
-            wait = 3 * 2 ** attempt  # wait 3s, 6s, 12s, then give up
-            log_event("gemini_retry", logging.WARNING, attempt=attempt + 1,
-                      wait_s=wait, **error_details(e))
-            time.sleep(wait)
+# ---------- The model (LangChain + Gemini, structured output) ----------
+# max_retries=0: retries are handled by the LangGraph RetryPolicy in app/graph.py,
+# so failures are not retried twice.
+model = ChatGoogleGenerativeAI(model=MODEL, api_key=API_KEY, temperature=0.0, max_retries=0)
+structured_model = model.with_structured_output(LLMClassification)
+
+
+def call_gemini(user_prompt: str) -> LLMClassification:
+    """One call to Gemini. Returns an answer that already matches our schema."""
+    answer = structured_model.invoke(
+        [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=user_prompt)]
+    )
+    if isinstance(answer, dict):
+        answer = LLMClassification.model_validate(answer)
+    return answer
 
 
 # ---------- Clean up the AI's answer with our own rules ----------
@@ -138,7 +127,7 @@ def clean(result: LLMClassification) -> tuple[LLMClassification, bool]:
     return result, is_valid
 
 
-# ---------- Main function: the agent loop ----------
+# ---------- Main function: run the agent graph ----------
 def _log_result(result: ClassificationResult, gemini_calls: int, started: float) -> None:
     """One log line per classification. The complaint text itself is never logged."""
     log_event(
@@ -155,72 +144,16 @@ def _log_result(result: ClassificationResult, gemini_calls: int, started: float)
 
 
 def classify_complaint(text: str) -> ClassificationResult:
+    """Classify one complaint by running it through the LangGraph workflow."""
+    from app.graph import run_graph  # imported here because app.graph imports this module
+
     started = time.perf_counter()
-    text = text.strip()
+    try:
+        state = run_graph(text.strip())
+    except Exception as e:
+        log_event("gemini_failed", logging.ERROR, **error_details(e))
+        raise
 
-    # Step 1: CLASSIFY (first attempt)
-    first, valid = clean(call_gemini(f'Classify this customer complaint:\n"""{text}"""'))
-
-    # Not a complaint (greeting, small talk): ask the customer to describe the problem
-    if not first.is_complaint:
-        result = ClassificationResult(
-            complaint_text=text,
-            detected_language=first.detected_language,
-            is_mixed_language=first.is_mixed_language,
-            primary_category=NOT_COMPLAINT_LABEL,
-            secondary_categories=[],
-            issue_summary=first.issue_summary,
-            confidence=round(first.confidence, 2),
-            sentiment=first.sentiment,
-            status="not_a_complaint",
-            reviewed_by_agent=False,
-            reasoning=first.reasoning,
-            message=RESPONSES.get("not_a_complaint", ""),
-        )
-        _log_result(result, gemini_calls=1, started=started)
-        return result
-
-    final, reviewed = first, False
-
-    # Step 2: REFLECT (only if unsure or invalid category)
-    if not valid or first.confidence < THRESHOLD:
-        review_prompt = (
-            f'Customer complaint:\n"""{text}"""\n\n'
-            f"A first-pass classifier gave this result:\n{first.model_dump_json()}\n\n"
-            "Its confidence was low or its category was invalid. Re-read the complaint "
-            "carefully, compare it against EACH category definition and the rules, then "
-            "give your final answer. If the complaint is genuinely too vague to classify, "
-            "keep the confidence low."
-        )
-        final, valid = clean(call_gemini(review_prompt))
-        reviewed = True
-
-    # Step 3: DECIDE (our rule, not the AI's)
-    needs_review = (not valid) or final.confidence < THRESHOLD
-    if needs_review:
-        primary = MANUAL_REVIEW_LABEL
-        secondary = []
-        reasoning = (f"AI best guess: {final.primary_category} "
-                     f"(confidence {final.confidence:.2f}). {final.reasoning}")
-        message = RESPONSES.get("needs_manual_review", "")
-    else:
-        primary, secondary, reasoning = (final.primary_category,
-                                         final.secondary_categories, final.reasoning)
-        message = RESPONSES.get("auto_classified", "").format(category=primary)
-
-    result = ClassificationResult(
-        complaint_text=text,
-        detected_language=final.detected_language,
-        is_mixed_language=final.is_mixed_language,
-        primary_category=primary,
-        secondary_categories=secondary,
-        issue_summary=final.issue_summary,
-        confidence=round(final.confidence, 2),
-        sentiment=final.sentiment,
-        status="needs_manual_review" if needs_review else "auto_classified",
-        reviewed_by_agent=reviewed,
-        reasoning=reasoning,
-        message=message,
-    )
-    _log_result(result, gemini_calls=2 if reviewed else 1, started=started)
+    result = state["result"]
+    _log_result(result, gemini_calls=state["gemini_calls"], started=started)
     return result

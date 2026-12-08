@@ -17,7 +17,8 @@ are too vague to classify are sent to a person for manual review instead of bein
 forced into a category.
 
 There is a simple web page for trying it out and a REST API for connecting it to other
-systems. Built with Python, FastAPI, Jinja2 and the Google Gemini API.
+systems. Built with Python, LangGraph, LangChain, FastAPI, Jinja2 and the Google Gemini
+API.
 
 This repository continues my earlier multilingual complaint classifier. I'm using it to
 add an agentic LangGraph workflow, automated tests, CI/CD, logging and tracing, an MCP
@@ -30,22 +31,45 @@ matching. Complaints come in several languages and scripts, often mixed, with sp
 mistakes and informal wording. Keyword rules break on these quickly, and training a
 model would need a large labelled multilingual dataset, which I didn't have.
 
-The flow for one message:
+### The agent workflow (LangGraph)
+
+The workflow is a LangGraph graph, defined in `app/graph.py`. Every complaint runs
+through it:
+
+```mermaid
+graph TD;
+    start([start]) --> classify;
+    classify -. not a complaint .-> not_a_complaint;
+    classify -. unsure or invalid category .-> review;
+    classify -. confident .-> decide;
+    review --> decide;
+    not_a_complaint --> finish([end]);
+    decide --> finish;
+```
+
+| Step | What it does |
+|---|---|
+| `classify` | Sends the complaint to Gemini and checks the answer in code |
+| branch after `classify` | Picks the next step: greeting or general question, unsure or invalid answer, or confident answer |
+| `review` | Asks Gemini to look again, with its first answer in front of it |
+| `decide` | Applies the 0.7 threshold: auto-classified, or manual review |
+| `not_a_complaint` | Prepares the "how can we help" reply |
+
+The steps share a state (the complaint, the first and final answers, whether the
+review ran, and the number of Gemini calls). The dotted lines are the conditional edge:
+the branch is chosen in code by `route_after_classify`, not by the model. The two steps
+that call Gemini have a LangGraph `RetryPolicy`. Gemini itself is called through
+LangChain (`langchain-google-genai`) with structured output, so every answer matches
+the Pydantic schema.
+
+In short, for one message:
 
 ```
-complaint from the web page or POST /classify
-  -> build the prompt from categories.yaml
-  -> Gemini returns JSON (is it a complaint?, category, language, summary,
-     confidence, sentiment)
-  -> validate the response in code
-  -> not a complaint (greeting, name, general question)?
-       status = not_a_complaint, reply asks how we can help
-  -> confidence < 0.7 or category invalid?
-       ask Gemini to review it again
-  -> still below 0.7?
-       status = needs_manual_review
-  -> otherwise status = auto_classified
-  -> return the result with a reply message
+classify -> not a complaint?           -> status = not_a_complaint
+         -> unsure or invalid category -> review -> decide
+         -> confident                  -> decide
+decide   -> confidence >= 0.7 and valid -> status = auto_classified
+         -> otherwise                   -> status = needs_manual_review
 ```
 
 Some details:
@@ -54,9 +78,9 @@ Some details:
   a description and example complaints for each category, and rules for categories
   that are easy to mix up (Device vs Product, Product vs Delivery, Installation vs
   Service, Payment vs Delivery).
-- Gemini is called with a JSON schema (Pydantic models in `app/schemas.py`), so the
-  response always has the same fields. Temperature is set to 0 so the same message
-  gets the same answer.
+- Gemini is called through LangChain with structured output (Pydantic models in
+  `app/schemas.py`), so the response always has the same fields. Temperature is set to
+  0 so the same message gets the same answer.
 - The response is checked in code before it is used. The category has to exist in the
   config, confidence is kept between 0 and 1, and invalid or duplicate secondary
   categories are removed.
@@ -68,8 +92,9 @@ Some details:
   first answer in front of it before deciding. The `reviewed_by_agent` field shows when
   this happened. It only runs for unclear complaints, so most messages need a single
   API call, and messages that are not complaints skip it completely.
-- If Gemini is busy or briefly unavailable, the call is retried up to four times, with
-  the wait doubling each time (3, 6 and 12 seconds).
+- If Gemini is busy or briefly unavailable, the LangGraph `RetryPolicy` runs the step
+  again, up to four attempts in total, with the wait doubling each time (3, 6 and 12
+  seconds). LangChain's own retries are switched off so nothing is retried twice.
 - A complaint can have more than one category. `primary_category` is the main one and
   `secondary_categories` lists the others, but only when the customer describes a
   separate second problem (e.g. money debited and seeds not delivered).
@@ -278,6 +303,31 @@ rate limit. The results are written to `tests/accuracy_report_full.md` and
 - `GEMINI_API_KEY is missing`: the `.env` file is not in the project folder, or the
   key line is empty.
 
+## Automated tests and CI
+
+The `tests/` folder has a pytest suite that checks the code itself, separately from
+the accuracy evaluation below. Gemini is replaced by a fake that returns prepared
+answers, so the tests need no API key, use no quota and run in a couple of seconds.
+
+| File | What it checks |
+|---|---|
+| `test_classifier.py` | The agent logic: confident, reviewed and manual-review paths, not-a-complaint, the threshold boundary, validation rules, and the LangChain call |
+| `test_graph.py` | The LangGraph workflow: its steps, each branch of the conditional edge, and the retry policy |
+| `test_api.py` | Every API endpoint and the web page, including error cases |
+| `test_logging.py` | Log events, request IDs, and that complaint text never reaches the logs |
+| `test_config.py` | `categories.yaml` and the test data: required categories, rule format, labels, task examples |
+
+To run them:
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+GitHub Actions (`.github/workflows/tests.yml`) runs the same suite on every pull
+request and every push to `main`, and changes are merged through pull requests once
+the check passes.
+
 ## Testing and accuracy
 
 The main test set is `tests/test_complaints_full.csv` with 98 messages, each with the
@@ -429,11 +479,16 @@ api/
   index.py               entry point for Vercel (loads app/main.py)
 app/
   main.py                web page routes and API endpoints
-  classifier.py          prompt, Gemini call, validation and review step
+  graph.py               LangGraph workflow: state, steps, branching, retry policy
+  classifier.py          settings, prompt, Gemini model (LangChain), validation
   logging_config.py      log format, request IDs, privacy-safe error details
   schemas.py             Pydantic models for input and output
   templates/index.html   web page, filled in by FastAPI with Jinja2
+.github/workflows/
+  tests.yml              runs pytest on every pull request and push to main
 tests/
+  conftest.py                  shared test setup: fake API key and fake Gemini
+  test_*.py                    pytest suite (classifier, graph, API, logging, config)
   test_complaints_full.csv     main test set (98 messages)
   test_complaints.csv          original general test set (54 messages)
   test_complaints_agri.csv     farm complaints only (24 messages)
@@ -443,7 +498,9 @@ tests/
   results*.csv                 individual predictions
 categories.yaml          company description, categories, rules, reply messages
 .env.example             settings template (copy to .env and add your key)
-requirements.txt
+requirements.txt         libraries the app needs
+requirements-dev.txt     plus tools for development (pytest)
+pytest.ini               pytest settings
 vercel.json              Vercel routing and build settings
 ```
 
