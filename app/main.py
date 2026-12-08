@@ -5,6 +5,9 @@ Run:   py -m uvicorn app.main:app --reload
 Page:  http://127.0.0.1:8000/
 Docs:  http://127.0.0.1:8000/docs
 """
+import logging
+import time
+import uuid
 from pathlib import Path
 from typing import List, Optional
 
@@ -14,7 +17,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from app.classifier import CATEGORY_NAMES, CONFIG, MODEL, THRESHOLD, classify_complaint
+from app.logging_config import error_details, log_event, request_id_var, setup_logging
 from app.schemas import BatchComplaintRequest, ClassificationResult, ComplaintRequest
+
+setup_logging()
 
 MAX_BATCH = 20          # protects the Gemini free-tier rate limit
 MAX_TEXT_LENGTH = 1000  # longest complaint accepted from the web page
@@ -28,6 +34,32 @@ app = FastAPI(
     ),
     version="1.0.0",
 )
+
+
+# ---------- Request logging ----------
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """Give every request an ID, time it, and log one line when it finishes.
+    The ID is also sent back in the X-Request-ID header, so a user's report can be
+    matched to the log lines."""
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:8]
+    token = request_id_var.set(request_id)
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception as e:
+        log_event("request_failed", logging.ERROR, method=request.method,
+                  path=request.url.path, **error_details(e))
+        raise
+    else:
+        response.headers["X-Request-ID"] = request_id
+        log_event("request", method=request.method, path=request.url.path,
+                  status=response.status_code,
+                  duration_ms=round((time.perf_counter() - started) * 1000))
+        return response
+    finally:
+        request_id_var.reset(token)
+
 
 # The web page template lives in app/templates/index.html
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
@@ -74,12 +106,14 @@ def classify_for_page(request: Request, text: str):
     try:
         return render_page(request, text=text, result=classify_complaint(text))
     except Exception as e:
-        print(f"Classification failed: {e}")  # real reason, visible in the terminal / Vercel logs
+        log_event("classification_failed", logging.ERROR, source="web_page", **error_details(e))
         return render_page(
             request, text=text,
             error="The classification service is busy or unavailable right now. "
                   "Please try again in a minute.",
         )
+
+
 # ---------- Web page ----------
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home(request: Request, example: Optional[str] = None):
@@ -136,6 +170,7 @@ def classify(request: ComplaintRequest):
     try:
         return classify_complaint(request.text)
     except Exception as e:
+        log_event("classification_failed", logging.ERROR, source="api", **error_details(e))
         raise HTTPException(status_code=503, detail=f"Classification service error: {e}")
 
 
@@ -153,6 +188,8 @@ def classify_batch(request: BatchComplaintRequest):
         try:
             results.append(classify_complaint(text))
         except Exception as e:
+            log_event("classification_failed", logging.ERROR, source="batch", index=i,
+                      **error_details(e))
             failures.append(BatchFailure(index=i, complaint_text=text, error=str(e)))
 
     return BatchResponse(
