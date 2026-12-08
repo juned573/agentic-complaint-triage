@@ -1,0 +1,4 @@
+# Everything the app needs, plus tools only used during development.
+# Vercel installs requirements.txt only, so these never reach the live app.
+-r requirements.txt
+pytest
