@@ -4,6 +4,7 @@ Core classifier: prompt + Gemini call + agentic reviewer step.
 Flow:  classify  ->  (if unsure) reviewer re-checks  ->  decide
        auto_classified  OR  needs_manual_review
 """
+import logging
 import os
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from app.logging_config import error_details, log_event
 from app.schemas import ClassificationResult, LLMClassification
 
 # ---------- Settings ----------
@@ -115,10 +117,14 @@ def call_gemini(user_prompt: str, retries: int = 4) -> LLMClassification:
             if response.parsed is not None:
                 return response.parsed
             return LLMClassification.model_validate_json(response.text)
-        except Exception:
+        except Exception as e:
             if attempt == retries - 1:
+                log_event("gemini_failed", logging.ERROR, attempts=retries, **error_details(e))
                 raise
-            time.sleep(3 *2 **attempt)  # wait 2s, 4s... then retry
+            wait = 3 * 2 ** attempt  # wait 3s, 6s, 12s, then give up
+            log_event("gemini_retry", logging.WARNING, attempt=attempt + 1,
+                      wait_s=wait, **error_details(e))
+            time.sleep(wait)
 
 
 # ---------- Clean up the AI's answer with our own rules ----------
@@ -133,7 +139,23 @@ def clean(result: LLMClassification) -> tuple[LLMClassification, bool]:
 
 
 # ---------- Main function: the agent loop ----------
+def _log_result(result: ClassificationResult, gemini_calls: int, started: float) -> None:
+    """One log line per classification. The complaint text itself is never logged."""
+    log_event(
+        "classified",
+        text_length=len(result.complaint_text),
+        language=result.detected_language,
+        category=result.primary_category,
+        status=result.status,
+        confidence=result.confidence,
+        reviewed=result.reviewed_by_agent,
+        gemini_calls=gemini_calls,
+        duration_ms=round((time.perf_counter() - started) * 1000),
+    )
+
+
 def classify_complaint(text: str) -> ClassificationResult:
+    started = time.perf_counter()
     text = text.strip()
 
     # Step 1: CLASSIFY (first attempt)
@@ -141,7 +163,7 @@ def classify_complaint(text: str) -> ClassificationResult:
 
     # Not a complaint (greeting, small talk): ask the customer to describe the problem
     if not first.is_complaint:
-        return ClassificationResult(
+        result = ClassificationResult(
             complaint_text=text,
             detected_language=first.detected_language,
             is_mixed_language=first.is_mixed_language,
@@ -155,6 +177,8 @@ def classify_complaint(text: str) -> ClassificationResult:
             reasoning=first.reasoning,
             message=RESPONSES.get("not_a_complaint", ""),
         )
+        _log_result(result, gemini_calls=1, started=started)
+        return result
 
     final, reviewed = first, False
 
@@ -184,7 +208,7 @@ def classify_complaint(text: str) -> ClassificationResult:
                                          final.secondary_categories, final.reasoning)
         message = RESPONSES.get("auto_classified", "").format(category=primary)
 
-    return ClassificationResult(
+    result = ClassificationResult(
         complaint_text=text,
         detected_language=final.detected_language,
         is_mixed_language=final.is_mixed_language,
@@ -198,3 +222,5 @@ def classify_complaint(text: str) -> ClassificationResult:
         reasoning=reasoning,
         message=message,
     )
+    _log_result(result, gemini_calls=2 if reviewed else 1, started=started)
+    return result

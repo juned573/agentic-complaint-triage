@@ -237,6 +237,7 @@ Copy the example settings file (`copy .env.example .env` on Windows,
 GEMINI_API_KEY=your-key
 GEMINI_MODEL=gemini-3.5-flash-lite
 CONFIDENCE_THRESHOLD=0.7
+LOG_LEVEL=INFO
 ```
 
 **5. Start the server**
@@ -351,6 +352,31 @@ without them as well. The test set is fairly small and I wrote it myself, so the
 complaints are cleaner than real ones would be. I'd treat these results as a good
 sanity check, not as proof of how it would do in production.
 
+## Logging
+
+Every request and every classification writes one log line as `key=value` pairs, so
+the logs are easy to read and easy to search:
+
+```
+2026-12-08 14:29:38 INFO complaints event=request request_id=b5e3a8e0 method=POST path=/classify status=200 duration_ms=1340
+2026-12-08 14:29:38 INFO complaints event=classified request_id=b5e3a8e0 text_length=31 language=Marathi category="Device Issue" status=auto_classified confidence=0.95 reviewed=False gemini_calls=1 duration_ms=1322
+```
+
+- Each request gets a short request ID. All lines from one request share it, and it is
+  returned in the `X-Request-ID` response header, so a problem a user reports can be
+  matched to the logs. If the caller sends its own `X-Request-ID`, that one is used.
+- Gemini retries are logged as warnings (`event=gemini_retry`) and final failures as
+  errors (`event=gemini_failed`, `event=classification_failed`), with the error type and
+  HTTP code.
+- The complaint text is never logged, because it can contain names, phone numbers or
+  addresses. Only its length is. Error messages are left out for the same reason.
+- `LOG_LEVEL` in `.env` controls how much is written (`DEBUG`, `INFO`, `WARNING`,
+  `ERROR`). On Vercel the lines appear under the project's Logs tab.
+
+The logic lives in `app/logging_config.py`, and `tests/test_logging.py` checks the
+events, the request IDs, and that personal details from a complaint don't appear in
+the logs.
+
 ## Deployment
 
 The original version of this project is hosted on Vercel, and this repository keeps the
@@ -404,6 +430,7 @@ api/
 app/
   main.py                web page routes and API endpoints
   classifier.py          prompt, Gemini call, validation and review step
+  logging_config.py      log format, request IDs, privacy-safe error details
   schemas.py             Pydantic models for input and output
   templates/index.html   web page, filled in by FastAPI with Jinja2
 tests/
