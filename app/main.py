@@ -20,7 +20,7 @@ MAX_BATCH = 20          # protects the Gemini free-tier rate limit
 MAX_TEXT_LENGTH = 1000  # longest complaint accepted from the web page
 
 app = FastAPI(
-    title="Multilingual Complaint Classifier",
+    title="Complaint Intelligence Platform",
     description=(
         "Classifies customer complaints written in English, Hindi, Marathi, "
         "other Indian languages or mixed languages into configurable categories "
@@ -39,7 +39,7 @@ EXAMPLES = {
     "hindi": ("Hindi, two problems", "पैसे कट गए लेकिन बीज की डिलीवरी नहीं हुई।"),
     "english": ("English", "Technician has not come to install the solar water pump yet."),
     "greeting": ("Greeting", "hello"),
-    "vague": ("Vague", "Very disappointed with Shoption."),
+    "vague": ("Vague", "Very disappointed with your company."),
 }
 
 

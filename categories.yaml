@@ -6,10 +6,10 @@
 
 # Who the customers are (used in the prompt)
 company_context: >
-  Shoption, an Indian agritech company that sells seeds, fertilizers, crop
-  protection products (pesticides), irrigation equipment (drip and sprinkler
-  kits, solar pumps) and farm devices (sensors, battery sprayers, drones) to
-  farmers, and also sells general products to other customers
+  an Indian agritech company that sells seeds, fertilizers, crop protection
+  products (pesticides), irrigation equipment (drip and sprinkler kits, solar
+  pumps) and farm devices (sensors, battery sprayers, drones) to farmers, and
+  also sells general products to other customers
 
 categories:
   - name: Product Issue
@@ -97,6 +97,6 @@ disambiguation_rules:
 
 # Messages shown to the customer for each outcome (configurable)
 responses:
-  not_a_complaint: "Hello! Thank you for contacting Shoption. Please tell us how we can help you, or describe the problem you are facing. If you would like to talk to someone, our helpline team will contact you."
+  not_a_complaint: "Hello! Thank you for contacting us. Please tell us how we can help you, or describe the problem you are facing. If you would like to talk to someone, our helpline team will contact you."
   needs_manual_review: "Thank you for reaching out. A member of our support team will review your message and get back to you."
   auto_classified: "Thank you. Your complaint has been registered as a {category}. Our team will look into it."

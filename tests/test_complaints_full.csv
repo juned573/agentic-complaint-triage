@@ -78,7 +78,7 @@ id,group,text,expected_category,expected_secondary,source
 77,Not a complaint,"नमस्ते, कैसे हो?",Not a Complaint,,new
 78,Not a complaint,"नमस्कार",Not a Complaint,,new
 79,Not a complaint,"Hi there 👋",Not a Complaint,,new
-80,Not a complaint,"Good morning, Shoption team",Not a Complaint,,new
+80,Not a complaint,"Good morning, support team",Not a Complaint,,new
 81,Not a complaint,"Ramesh Patil",Not a Complaint,,new
 82,Not a complaint,"मेरा नाम सुनीता है",Not a Complaint,,new
 83,Not a complaint,"9876543210",Not a Complaint,,new
@@ -94,6 +94,6 @@ id,group,text,expected_category,expected_secondary,source
 93,Greeting + problem,"नमस्ते, मेरा रिफंड अभी तक नहीं आया।",Payment Issue,,new
 94,Greeting + problem,"Ramesh here, the seeds were delivered late after the sowing season.",Delivery Issue,,new
 95,Greeting + problem,"Hi, how do I change the email on my account?",Other,,new
-96,Vague,"Very disappointed with Shoption.",Needs Manual Review,,new
+96,Vague,"Very disappointed with your company.",Needs Manual Review,,new
 97,Vague,"सब बेकार है।",Needs Manual Review,,new
 98,Vague,"Kuch theek nahi hai, jaldi dekho.",Needs Manual Review,,new

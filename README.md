@@ -1,4 +1,4 @@
-# Multilingual Complaint Classifier
+# Complaint Intelligence Platform
 
 This project classifies customer complaints into categories like Delivery Issue or
 Payment Issue. Complaints can be written in English, Hindi, Marathi, other Indian
@@ -6,9 +6,10 @@ languages, or a mix of them (for example Hinglish). For every complaint it retur
 detected language, the category, a short summary of the problem, a confidence score,
 the sentiment and a reply message for the customer.
 
-It is set up for Shoption, an agritech company that sells seeds, fertilizers,
-pesticides, irrigation equipment and farm devices to farmers, and also sells general
-products to other customers, so it handles both farm-related and general complaints.
+It is set up for an agritech company that sells seeds, fertilizers, pesticides,
+irrigation equipment and farm devices to farmers, and also sells general products to
+other customers, so it handles both farm-related and general complaints. The company
+description lives in `categories.yaml`, so it can be adapted to any other business.
 
 Messages that are not complaints (a greeting, just a name, "thank you", a question
 about office timings) get a reply asking the customer how we can help. Complaints that
@@ -18,13 +19,9 @@ forced into a category.
 There is a simple web page for trying it out and a REST API for connecting it to other
 systems. Built with Python, FastAPI, Jinja2 and the Google Gemini API.
 
-**Live demo:** https://multilingual-complaint-classifier-pi1jx8crr.vercel.app
-**video demo:** https://github.com/user-attachments/assets/b5f63f7a-8bc9-4193-a944-1db5ee65e356
-
-The link opens the web page: click one of the examples, or type a complaint in any
-language and press Classify to see the category, the reply to the customer and all the
-details. The API documentation is linked at the bottom of the page (`/docs`). The demo
-runs on free tiers (Vercel and the Gemini API), so please try a few messages at a time.
+This repository continues my earlier multilingual complaint classifier. I'm using it to
+add an agentic LangGraph workflow, automated tests, CI/CD, logging and tracing, an MCP
+tool interface and Docker. The sections below describe the current version.
 
 ## How it works
 
@@ -91,7 +88,7 @@ Some details:
 | A complaint or request that fits none of the above | "I can't log in to my account." | Other |
 | Two separate problems in one message | "पैसे कट गए लेकिन बीज की डिलीवरी नहीं हुई" (money deducted but seeds not delivered) | Payment Issue + Delivery Issue |
 | Greeting or name followed by a problem | "Hello, my pump motor is not starting" | The problem's category (Device Issue) |
-| Unhappy, but no problem stated | "Very disappointed with Shoption." | Needs Manual Review |
+| Unhappy, but no problem stated | "Very disappointed with your company." | Needs Manual Review |
 | Greeting, thanks, "ok", a test message | "hello", "धन्यवाद" | Not a Complaint |
 | Only a name or phone number | "Ramesh Patil" | Not a Complaint |
 | General question about the company | "What is your customer care email?" | Not a Complaint |
@@ -198,8 +195,8 @@ The key is not included in this repository.
 **1. Get the code**
 
 ```
-git clone https://github.com/juned573/multilingual-complaint-classifier.git
-cd multilingual-complaint-classifier
+git clone https://github.com/juned573/complaint-intelligence-platform.git
+cd complaint-intelligence-platform
 ```
 
 Or use Code > Download ZIP on GitHub, unzip it and open a terminal in that folder.
@@ -289,7 +286,7 @@ expected result:
 |---|---|
 | General complaints in English, Hindi, Marathi, Hindi + English, Marathi + English, typos, and Tamil, Gujarati, Bengali and Telugu (includes the 5 examples from the task) | 45 |
 | General multi-category and vague complaints | 6 |
-| Shoption farm complaints (seeds, fertilizer, pesticide, drip kits, solar pumps, sensors, sprayers, drones) in English, Hindi, Marathi and mixed | 24 |
+| Farm complaints (seeds, fertilizer, pesticide, drip kits, solar pumps, sensors, sprayers, drones) in English, Hindi, Marathi and mixed | 24 |
 | Not a complaint: greetings, names, phone number, thanks, "ok", "test", general questions | 16 |
 | Greeting or name followed by a real problem | 4 |
 | More vague complaints | 3 |
@@ -301,7 +298,7 @@ Results with `gemini-3.5-flash-lite` and a threshold of 0.7:
 | Overall accuracy | 97/98 (99.0%) |
 | Exact category match | 96/98 (98.0%) |
 | Accuracy without the 5 task examples | 92/93 (98.9%) |
-| Farm (Shoption) complaints | 24/24 |
+| Farm complaints | 24/24 |
 | Not a complaint detected correctly | 16/16 |
 | Greeting or name followed by a problem | 4/4 |
 | Vague complaints sent to manual review | 7/7 |
@@ -325,7 +322,7 @@ I improved the system in a few rounds, re-running the tests after each change:
    attempt also treated "how do I change my account email" as not a complaint and let
    a vague complaint through as Other. Both came from conflicting definitions, which I
    made consistent.
-3. I adapted the categories to Shoption's farm products and added 24 farm complaints.
+3. I adapted the categories to the company's farm products and added 24 farm complaints.
    These all passed, but the full 98-message run (`tests/accuracy_report_full_v1.md`)
    showed that rewriting the definitions in farm terms had broken some general cases
    (a TV that won't turn on became Other). I changed the definitions to cover both
@@ -356,7 +353,8 @@ sanity check, not as proof of how it would do in production.
 
 ## Deployment
 
-The live demo is hosted on Vercel, which runs the FastAPI app as a serverless function
+The original version of this project is hosted on Vercel, and this repository keeps the
+same setup. Vercel runs the FastAPI app as a serverless function
 and redeploys automatically whenever I push to the `main` branch on GitHub.
 
 Two small files make this work:
@@ -421,6 +419,12 @@ categories.yaml          company description, categories, rules, reply messages
 requirements.txt
 vercel.json              Vercel routing and build settings
 ```
+
+## Risk assessment
+
+[RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) reviews the project's risks and controls using the
+NIST AI Risk Management Framework, the EU AI Act's risk levels and India's DPDP Act 2023,
+and lists the gaps still open (such as masking personal data before it is sent to Gemini).
 
 ## Limitations
 
