@@ -1,8 +1,9 @@
 """
-Tests for the classifier's own logic: the agent loop (classify -> review -> decide),
-the validation rules and the retry behaviour. Gemini is always faked here.
+Tests for the classifier's own logic: the agent loop (classify -> review -> decide)
+and the validation rules. Gemini is always faked here. Retries are tested in
+test_graph.py, because they are handled by the LangGraph graph.
 """
-from types import SimpleNamespace
+from langchain_core.messages import HumanMessage, SystemMessage
 
 import pytest
 
@@ -152,47 +153,40 @@ def test_clean_flags_unknown_category(llm):
     assert valid is False
 
 
-# ---------- Retries when Gemini is busy ----------
+# ---------- The Gemini call through LangChain ----------
 
-def _fake_client(monkeypatch, generate):
-    monkeypatch.setattr(
-        classifier, "client", SimpleNamespace(models=SimpleNamespace(generate_content=generate))
-    )
+class FakeStructuredModel:
+    """Stands in for LangChain's structured Gemini model and records what it was sent."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.messages = None
+
+    def invoke(self, messages):
+        self.messages = messages
+        return self.answer
 
 
-def test_call_gemini_retries_and_then_succeeds(monkeypatch, llm):
-    attempts = []
-    waits = []
+def test_call_gemini_sends_system_prompt_and_complaint(monkeypatch, llm):
+    fake = FakeStructuredModel(llm())
+    monkeypatch.setattr(classifier, "structured_model", fake)
 
-    def generate(**kwargs):
-        attempts.append(1)
-        if len(attempts) < 3:
-            raise ConnectionError("busy")
-        return SimpleNamespace(parsed=llm(), text="")
-
-    _fake_client(monkeypatch, generate)
-    monkeypatch.setattr(classifier.time, "sleep", waits.append)
-
-    result = classifier.call_gemini("test")
+    result = classifier.call_gemini("Classify this: pump broken")
 
     assert result.primary_category == "Device Issue"
-    assert len(attempts) == 3
-    assert waits == [3, 6]
+    system, human = fake.messages
+    assert isinstance(system, SystemMessage) and system.content == classifier.SYSTEM_PROMPT
+    assert isinstance(human, HumanMessage) and "pump broken" in human.content
 
 
-def test_call_gemini_gives_up_after_four_attempts(monkeypatch):
-    attempts = []
-    waits = []
+def test_call_gemini_accepts_a_plain_dict_answer(monkeypatch, llm):
+    monkeypatch.setattr(classifier, "structured_model", FakeStructuredModel(llm().model_dump()))
 
-    def generate(**kwargs):
-        attempts.append(1)
-        raise ConnectionError("still busy")
+    result = classifier.call_gemini("anything")
 
-    _fake_client(monkeypatch, generate)
-    monkeypatch.setattr(classifier.time, "sleep", waits.append)
+    assert result.primary_category == "Device Issue"
 
-    with pytest.raises(ConnectionError):
-        classifier.call_gemini("test")
 
-    assert len(attempts) == 4
-    assert waits == [3, 6, 12]
+def test_langchain_retries_are_switched_off():
+    # Retries belong to the LangGraph RetryPolicy; LangChain must not retry as well
+    assert classifier.model.max_retries == 0
