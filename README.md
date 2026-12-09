@@ -1,5 +1,8 @@
 # Agentic Complaint Triage
 
+**Live demo:** https://agentic-complaint-triage-ijlp.vercel.app/
+(API documentation: https://agentic-complaint-triage-ijlp.vercel.app/docs)
+
 An LLM agent, built with LangGraph, that triages customer complaints into categories
 like Delivery Issue or Payment Issue, and an MCP server that lets other AI assistants and
 agents use it as a tool. Complaints can be written in English, Hindi, Marathi, other Indian
@@ -520,6 +523,10 @@ Two small files make this work:
 - `vercel.json` sends every URL (`/`, `/docs`, `/classify` and so on) to that function
   while keeping the original path, and makes sure `categories.yaml` and the page
   template are shipped with it, since the app reads them at startup.
+
+The live demo runs at https://agentic-complaint-triage-ijlp.vercel.app/. The MCP server
+is not part of it: MCP clients start the server on their own machine (see the MCP section
+above), so the hosted demo is the web page and REST API of the same agent.
 
 The API key is not in the repository. On Vercel it is stored as an environment
 variable (`GEMINI_API_KEY`, together with `GEMINI_MODEL` and `CONFIDENCE_THRESHOLD`) in
