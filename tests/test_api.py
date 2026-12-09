@@ -90,7 +90,7 @@ def test_home_page_loads():
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "Complaint Intelligence Platform" in response.text
+    assert "Agentic Complaint Triage" in response.text
     assert 'name="text"' in response.text
 
 

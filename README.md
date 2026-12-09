@@ -1,7 +1,8 @@
-# Complaint Intelligence Platform
+# Agentic Complaint Triage
 
-This project classifies customer complaints into categories like Delivery Issue or
-Payment Issue. Complaints can be written in English, Hindi, Marathi, other Indian
+An LLM agent, built with LangGraph, that triages customer complaints into categories
+like Delivery Issue or Payment Issue, and an MCP server that lets other AI assistants and
+agents use it as a tool. Complaints can be written in English, Hindi, Marathi, other Indian
 languages, or a mix of them (for example Hinglish). For every complaint it returns the
 detected language, the category, a short summary of the problem, a confidence score,
 the sentiment and a reply message for the customer.
@@ -16,13 +17,13 @@ about office timings) get a reply asking the customer how we can help. Complaint
 are too vague to classify are sent to a person for manual review instead of being
 forced into a category.
 
-There is a simple web page for trying it out and a REST API for connecting it to other
-systems. Built with Python, LangGraph, LangChain, FastAPI, Jinja2 and the Google Gemini
-API.
+There is a simple web page for trying it out, a REST API for connecting it to other
+systems, and an MCP server for AI agents. Built with Python, LangGraph, LangChain, the
+MCP Python SDK, FastAPI, Jinja2 and the Google Gemini API.
 
-This repository continues my earlier multilingual complaint classifier. I'm using it to
-add an agentic LangGraph workflow, automated tests, CI/CD, logging and tracing, an MCP
-tool interface and Docker. The sections below describe the current version.
+This repository grew out of my earlier multilingual complaint classifier and focuses on
+the agent side: the LangGraph workflow, guardrails, evaluation, tests and CI, logging and
+the MCP tool interface.
 
 ## How it works
 
@@ -212,6 +213,83 @@ Errors: 400 if a batch has more than 20 messages, 422 for empty or invalid input
 "Please type a complaint first"), and complaints on the page are limited to 1000
 characters.
 
+## MCP server (the agent as a tool for other AI agents)
+
+`app/mcp_server.py` exposes the triage agent through the Model Context Protocol (MCP),
+the standard way for AI applications such as Claude Desktop, IDE assistants or other
+agents to discover and call tools. It runs the same LangGraph workflow as the web page and
+the REST API, so every interface gives the same answer.
+
+| Tool | Input | Returns |
+|---|---|---|
+| `classify_complaint` | `text` | category, status, confidence, language, sentiment, English summary, reply to the customer, and what the status means |
+| `classify_batch` | `texts` (up to 20) | one result per complaint, in order; a failed complaint has an `error` field and does not stop the others |
+| `list_categories` | nothing | the categories with descriptions, the confidence threshold, and what each status means |
+
+Design choices:
+
+- The server's instructions and the tool descriptions tell the calling agent that
+  `needs_manual_review` means a person must check the complaint, so another agent does
+  not act on an uncertain category automatically.
+- Expected problems (empty text, text over 1,000 characters, the model service
+  unavailable) come back as a readable `error` field instead of an exception, so the
+  calling agent can understand what went wrong and decide what to do.
+- Each tool call gets its own request ID in the logs, and the complaint text is never
+  logged.
+
+Run the server (MCP clients start it themselves over standard input/output):
+
+```
+pip install -r requirements-dev.txt
+python -m app.mcp_server
+```
+
+`scripts/mcp_demo.py` does what an AI assistant does: it starts the server, lists its
+tools and calls them over MCP.
+
+```
+python scripts/mcp_demo.py
+```
+
+```
+Tools offered by the server:
+  - classify_complaint: Classify one customer complaint (English, Hindi, Marathi or mixed). ...
+  - classify_batch: Classify up to 20 customer complaints in one call. ...
+  - list_categories: List the complaint categories this agent uses, ...
+
+Complaint: माझं डिव्हाइस चालू होत नाहीये.
+  category: Device Issue  |  status: auto_classified  |  confidence: 0.95  |  language: Marathi
+
+Complaint: Seeds ka payment UPI se kiya, paisa kat gaya par order confirm nahi hua
+  category: Payment Issue  |  status: auto_classified  |  confidence: 0.95  |  language: Hinglish
+
+Complaint: hello
+  category: Not a Complaint  |  status: not_a_complaint  |  confidence: 1.0  |  language: English
+```
+
+During that run Gemini answered one call with "503 UNAVAILABLE" (high demand); the
+LangGraph retry policy repeated the step and the demo completed normally.
+
+**Using it from Claude Desktop:** add the server to Claude Desktop's configuration file
+(Settings > Developer > Edit Config, `claude_desktop_config.json`), using the full paths
+on your machine, then restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "complaint-triage": {
+      "command": "J:\\agentic-complaint-triage\\.venv\\Scripts\\python.exe",
+      "args": ["J:\\agentic-complaint-triage\\app\\mcp_server.py"]
+    }
+  }
+}
+```
+
+Claude can then call the tools, for example when asked "Classify these three customer
+complaints and tell me which ones need a person to review them." The server reads the
+Gemini key from the project's `.env` file, so the key never goes into the Claude
+configuration.
+
 ## Running it on your own machine
 
 You need Python 3.10 or newer (I used 3.14 on Windows) and your own Gemini API key.
@@ -220,8 +298,8 @@ The key is not included in this repository.
 **1. Get the code**
 
 ```
-git clone https://github.com/juned573/complaint-intelligence-platform.git
-cd complaint-intelligence-platform
+git clone https://github.com/juned573/agentic-complaint-triage.git
+cd agentic-complaint-triage
 ```
 
 Or use Code > Download ZIP on GitHub, unzip it and open a terminal in that folder.
@@ -316,6 +394,7 @@ answers, so the tests need no API key, use no quota and run in a couple of secon
 | `test_api.py` | Every API endpoint and the web page, including error cases |
 | `test_logging.py` | Log events, request IDs, and that complaint text never reaches the logs |
 | `test_config.py` | `categories.yaml` and the test data: required categories, rule format, labels, task examples |
+| `test_mcp_server.py` | The MCP tools called through the MCP server: tool discovery, results, manual-review status, clear errors, batch behaviour, and that complaint text is not logged |
 
 To run them:
 
@@ -482,13 +561,16 @@ app/
   graph.py               LangGraph workflow: state, steps, branching, retry policy
   classifier.py          settings, prompt, Gemini model (LangChain), validation
   logging_config.py      log format, request IDs, privacy-safe error details
+  mcp_server.py          MCP server: the agent as tools for other AI agents
   schemas.py             Pydantic models for input and output
   templates/index.html   web page, filled in by FastAPI with Jinja2
+scripts/
+  mcp_demo.py            MCP client that starts the server and calls its tools
 .github/workflows/
   tests.yml              runs pytest on every pull request and push to main
 tests/
   conftest.py                  shared test setup: fake API key and fake Gemini
-  test_*.py                    pytest suite (classifier, graph, API, logging, config)
+  test_*.py                    pytest suite (classifier, graph, API, logging, config, MCP)
   test_complaints_full.csv     main test set (98 messages)
   test_complaints.csv          original general test set (54 messages)
   test_complaints_agri.csv     farm complaints only (24 messages)
@@ -499,7 +581,7 @@ tests/
 categories.yaml          company description, categories, rules, reply messages
 .env.example             settings template (copy to .env and add your key)
 requirements.txt         libraries the app needs
-requirements-dev.txt     plus tools for development (pytest)
+requirements-dev.txt     plus tools for development (pytest, MCP SDK)
 pytest.ini               pytest settings
 vercel.json              Vercel routing and build settings
 ```
@@ -524,6 +606,12 @@ and lists the gaps still open (such as masking personal data before it is sent t
 
 ## What I'd add next
 
+- A real human-in-the-loop step inside the LangGraph workflow (an interrupt that waits
+  for a reviewer to approve or correct a low-confidence complaint before it continues).
+- Tracing of every graph run (for example with LangSmith) to see each step's input,
+  output and timing.
+- Store classified complaints in a database (SQLite or Postgres) with a query endpoint,
+  and expose a lookup tool through MCP.
 - Extend the web page into a small dashboard for the support team, where they can see
   incoming complaints, filter them by category or status, and correct a category with
   one click.

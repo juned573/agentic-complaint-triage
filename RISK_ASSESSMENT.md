@@ -1,4 +1,4 @@
-# AI Risk Assessment: Complaint Intelligence Platform
+# AI Risk Assessment: Agentic Complaint Triage
 
 This is a self-assessment of the risks in this project and the controls in place for them.
 It uses three references as a guide: the NIST AI Risk Management Framework (AI RMF 1.0),

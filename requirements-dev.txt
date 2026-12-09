@@ -2,3 +2,5 @@
 # Vercel installs requirements.txt only, so these never reach the live app.
 -r requirements.txt
 pytest
+# MCP server (app/mcp_server.py) and its demo client; runs locally, not on Vercel
+mcp==2.3.0
